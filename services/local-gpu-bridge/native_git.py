@@ -47,6 +47,49 @@ class ProjectGit:
     def fetch(self):
         self.run(['fetch','--no-tags','--',self.remote,'+refs/heads/'+self.branch+':refs/remotes/'+self.remote+'/'+self.branch],timeout=600)
         return self.run(['rev-parse','refs/remotes/'+self.remote+'/'+self.branch]).decode().strip()
+    def branch_options(self):
+        current = self.run(['branch', '--show-current']).decode().strip()
+        rows = self.run(['ls-remote', '--heads', '--', self.remote]).decode().splitlines()
+        prefix = 'refs/heads/'
+        branches = [ref[len(prefix):] for row in rows
+                    if (ref := row.partition('\t')[2]).startswith(prefix)]
+        return {'branch': current, 'target_branch': self.branch, 'branches': branches}
+
+    def require_clean(self):
+        if self.run(['status', '--porcelain=v1', '--untracked-files=no']):
+            raise ValueError('Commit or stash tracked changes before switching branches.')
+
+    def prepare_switch(self, branch):
+        if not isinstance(branch, str) or not 1 <= len(branch) <= 200 or branch.startswith('-') or branch in ('HEAD', '@'):
+            raise ValueError('Select a valid remote branch.')
+        self.run(['check-ref-format', 'refs/heads/' + branch])
+        self.require_clean()
+        before = self.status()
+        if not before['head'] or not before['branch']:
+            raise ValueError('Check out an existing local branch before switching this project.')
+        local_ref = 'refs/heads/' + branch
+        remote_ref = 'refs/remotes/' + self.remote + '/' + branch
+        self.run(['fetch', '--no-tags', '--', self.remote, '+' + local_ref + ':' + remote_ref], timeout=600)
+        target = self.run(['rev-parse', remote_ref]).decode().strip()
+        local = self.run(['rev-parse', '--revs-only', local_ref]).decode().strip()
+        if local and local != target:
+            base = self.run(['merge-base', '--all', local, target]).decode().splitlines()
+            if local not in base:
+                raise ValueError('The target local branch has commits absent from the remote. Reconcile it before switching.')
+        paths = self.names(['ls-tree', '-rz', '--name-only', target])
+        for path in paths:
+            self.file(path)
+        return before, target, paths
+
+    def checkout_branch(self, branch, revision):
+        self.require_clean()
+        try:
+            # -B updates the branch only after a successful checkout. Preserve
+            # ignored files as well as ordinary untracked files on collisions.
+            self.run(['checkout', '--no-guess', '--no-overwrite-ignore', '-B', branch, revision], timeout=300)
+        except ValueError:
+            raise ValueError('Git could not switch branches. Check for conflicting local files, open editors or linked worktrees.') from None
+
     def pull(self,ident=None):
         before=self.status();target=self.fetch();ref='refs/remotes/'+self.remote+'/'+self.branch
         if before['branch']!=self.branch:raise ValueError('Local branch differs from the configured render branch. Select the matching branch locally first.')

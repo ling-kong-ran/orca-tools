@@ -463,6 +463,10 @@ def make_handler(bridge):
                     if self.command=='GET' and route=='/v1/native/status':return self.send_json(200,native.status())
                     if self.command=='GET' and route=='/v1/native/projects':return self.send_json(200,{'projects':native.projects()})
                     if self.command=='POST' and route=='/v1/native/git':return self.send_json(200,native.project_git(**self.body()))
+                    if self.command=='POST' and route=='/v1/native/git-branches':
+                        return self.send_json(200,native.remote_git_branch('branches',**self.body()))
+                    if self.command=='POST' and route=='/v1/native/git-switch':
+                        return self.send_json(200,native.remote_git_branch('switch_branch',**self.body()))
                     if self.command=='POST' and route=='/v1/native/files':return self.send_json(200,native.files(**self.body()))
                     if self.command=='POST' and route=='/v1/native/read':return self.send_json(200,native.read_file(**self.body()))
                     if self.command=='POST' and route=='/v1/native/extract':return self.send_json(202,native.extract_project_archive(**self.body()))

@@ -59,7 +59,7 @@ def schema(properties=None, required=None):
     return {'type': 'object', 'properties': properties or {}, 'required': required or [], 'additionalProperties': False}
 
 def tool(name, description, properties=None, required=None, readonly=True):
-    if 'project_id' in (required or []) and name not in ('project_git','run_project_script'):
+    if 'project_id' in (required or []) and name not in ('project_git','run_project_script','project_git_branches','project_git_switch'):
         STANDALONE_TOOLS.add(name)
         required = [field for field in required or [] if field != 'project_id']
         description += ' Omit project_id to use this MCP session’s private workspace.'
@@ -79,6 +79,14 @@ TOOLS = [
     tool('fetch_artifact', 'Download one completed job artifact onto the VPS using an exclusive filename. Returns the absolute saved path and SHA-256.',
          {'job_id': STR, 'index': {'type': 'integer', 'minimum': 0}, 'destination_dir': STR}, ['job_id','index'], False)
 ]
+
+GIT_BRANCH_TOOLS = [
+    tool('project_git_branches', 'List branches on the configured remote for an approved GPU render project.',
+         {'project_id': STR}, ['project_id']),
+    tool('project_git_switch', 'Switch an approved GPU render project to a branch on its configured remote. Close its editor first. Local changes and conflicting files block the switch.',
+         {'project_id': STR, 'branch': STR}, ['project_id','branch'], False),
+]
+TOOLS += GIT_BRANCH_TOOLS
 
 NATIVE_COMMON = [
     tool('local_projects','List approved local rendering projects. Names, Git settings and ids only; no local absolute paths.'),
@@ -316,6 +324,8 @@ class Client:
             try:return self.request('/v1/native/extract',body)
             except ValueError as e:raise ValueError(str(e)+' request_id='+body['request_id']) from None
         if name=='download_project_file':return self.download_project(args)
+        if name=='project_git_branches':return self.request('/v1/native/git-branches',args)
+        if name=='project_git_switch':return self.request('/v1/native/git-switch',args,timeout=930)
         if name=='project_git':
             body=dict(args)
             if body.get('operation','status')!='status':body.setdefault('request_id',uuid.uuid4().hex)

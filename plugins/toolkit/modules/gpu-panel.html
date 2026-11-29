@@ -116,6 +116,45 @@ function renderProjects(){
    actions.append(button);
   }
   if(git.enabled){
+      const branchButton=el('button','切换分支','subtle');
+      branchButton.type='button';branchButton.disabled=!project.enabled;
+      branchButton.onclick=async()=>{
+        branchButton.disabled=true;
+        try{
+          const choices=await api('/api/native/git',{project_id:project.id,operation:'branches'});
+          if(!choices.branches.length)throw Error('远端没有可用分支。');
+          const picker=el('div',undefined,'project-actions'),select=el('select');
+          picker.className='project-actions';
+          select.setAttribute('aria-label','远端 Git 分支 · '+project.name);
+          const placeholder=el('option','选择远端分支');
+          placeholder.value='';placeholder.disabled=true;placeholder.selected=true;select.append(placeholder);
+          for(const branch of choices.branches){
+            const option=el('option',branch===choices.branch?branch+'（当前）':branch);
+            option.value=branch;select.append(option);
+          }
+          const apply=el('button','切换','primary'),cancel=el('button','取消','subtle');
+          apply.type=cancel.type='button';apply.disabled=true;
+          select.onchange=()=>{apply.disabled=!select.value;};
+          cancel.onclick=()=>{picker.remove();branchButton.disabled=false;branchButton.focus();};
+          apply.onclick=async()=>{
+            apply.disabled=select.disabled=cancel.disabled=true;
+            nativeMessage('正在切换 '+project.name+' 到 '+select.value+'…');
+            try{
+              const result=await api('/api/native/git',{project_id:project.id,operation:'switch_branch',branch:select.value});
+              await nativeState();
+              nativeMessage(project.name+' · '+result.branch+' · '+result.head.slice(0,8));
+            }catch(e){
+              nativeMessage(e.message,true);
+              apply.disabled=select.disabled=cancel.disabled=false;
+            }
+          };
+          picker.append(select,apply,cancel);card.append(picker);select.focus();
+        }catch(e){
+          branchButton.disabled=false;
+          nativeMessage(e.message,true);
+        }
+      };
+      actions.append(branchButton);
    action('查看 Git 状态',async()=>{const v=await api('/api/native/git',{project_id:project.id,operation:'status'});return project.name+' · '+v.branch+' · '+(v.head||'').slice(0,8)+' · '+v.tracked_changes+' 项改动 · '+v.untracked_files+' 个未跟踪文件';});
    action('拉取最新',async()=>{await api('/api/native/git',{project_id:project.id,operation:'pull'});return project.name+' 的拉取任务已加入队列';},'拉取 '+project.name+' 的 '+git.branch+' 分支将覆盖本地受跟踪改动。继续？');
   }

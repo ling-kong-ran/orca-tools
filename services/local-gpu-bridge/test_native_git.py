@@ -36,6 +36,58 @@ class GitTests(unittest.TestCase):
   git=ProjectGit(self.control,self.project,self.mirror)
   for name in ('../outside','.git/config','C:/outside','folder/../a'):
    with self.assertRaises(ValueError):git.file(name)
+ def test_local_branch_switch_detects_new_unity_folder_and_keeps_untracked_files(self):
+  self.cmd(['switch','-c','game/unity'],self.source)
+  for relative in ('unity/Assets/test.txt','unity/Packages/manifest.json','unity/ProjectSettings/ProjectVersion.txt'):
+   path=self.source/relative;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('test')
+  self.cmd(['add','unity'],self.source);self.cmd(['commit','-m','nested Unity project'],self.source)
+  self.cmd(['push','origin','game/unity'],self.source)
+  (self.mirror/'local-output.txt').write_text('preserve me')
+  config={'data_dir':str(self.root/'service'),'native':{'projects':[self.project]}}
+  saved=[]
+  control=NativeControl(config,save_config=lambda:saved.append(config['native']['projects'][0]['git']['branch']))
+  self.assertEqual(control.manage_git_branch('fixture','branches')['branches'],['game/unity','main'])
+  result=control.manage_git_branch('fixture','switch_branch','game/unity')
+  self.assertEqual(result['unity_subdir'],'unity')
+  self.assertEqual(config['native']['projects'][0]['unity_subdir'],'unity')
+  self.assertEqual(saved,['game/unity'])
+  self.assertEqual(self.cmd(['branch','--show-current'],self.mirror).strip(),b'game/unity')
+  self.assertEqual((self.mirror/'local-output.txt').read_text(),'preserve me')
+  self.assertTrue((self.mirror/'unity/Assets/test.txt').is_file())
+  with self.assertRaisesRegex(ValueError,'Only Git status'):
+   control.project_git('fixture',operation='switch_branch')
+ def test_branch_switch_preserves_ignored_file_that_conflicts_with_incoming_branch(self):
+  self.cmd(['switch','-c','other'],self.source)
+  (self.source/'reserved.json').write_text('from the remote')
+  self.cmd(['add','-f','reserved.json'],self.source);self.cmd(['commit','-m','incoming file'],self.source)
+  self.cmd(['push','origin','other'],self.source)
+  (self.mirror/'reserved.json').write_text('local ignored file')
+  control=NativeControl({'data_dir':str(self.root/'service'),'native':{'projects':[self.project]}})
+  with self.assertRaisesRegex(ValueError,'conflicting local files'):
+   control.manage_git_branch('fixture','switch_branch','other')
+  self.assertEqual((self.mirror/'reserved.json').read_text(),'local ignored file')
+  self.assertEqual(self.cmd(['branch','--show-current'],self.mirror).strip(),b'main')
+  self.assertEqual(self.project['git']['branch'],'main')
+ def test_branch_switch_rolls_back_checkout_if_config_save_fails(self):
+  self.cmd(['switch','-c','other'],self.source)
+  (self.source/'scene.txt').write_text('another scene')
+  self.cmd(['commit','-am','changed scene'],self.source);self.cmd(['push','origin','other'],self.source)
+  config={'data_dir':str(self.root/'service'),'native':{'projects':[self.project]}}
+  def inaccessible_config():raise OSError('write failure')
+  control=NativeControl(config,save_config=inaccessible_config)
+  with self.assertRaisesRegex(ValueError,'original Git checkout was preserved'):
+   control.manage_git_branch('fixture','switch_branch','other')
+  self.assertEqual(self.cmd(['branch','--show-current'],self.mirror).strip(),b'main')
+  self.assertEqual((self.mirror/'scene.txt').read_text(),'remote one')
+  self.assertIs(config['native']['projects'][0],self.project)
+ def test_remote_branch_options_exclude_refs_with_private_identifiers(self):
+  private='private/fixture@example.invalid'
+  self.cmd(['push','origin','main:refs/heads/'+private],self.source)
+  native=NativeControl({'data_dir':str(self.root/'service'),'native':{'projects':[self.project]}})
+  self.assertIn(private,native.manage_git_branch('fixture','branches')['branches'])
+  self.assertEqual(native.remote_git_branch('branches','fixture')['branches'],['main'])
+  with self.assertRaisesRegex(ValueError,'only in the local project manager'):
+   native.remote_git_branch('switch_branch','fixture',private)
  def test_first_pull_initializes_a_clone_created_before_first_push(self):
   empty=self.root/'unborn';self.cmd(['init','--initial-branch=main',str(empty)])
   self.cmd(['remote','add','origin',str(self.remote)],empty)

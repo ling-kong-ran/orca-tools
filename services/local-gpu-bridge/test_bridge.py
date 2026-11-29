@@ -19,6 +19,25 @@ class FakeAdapter:
     def upload(self,name,content):return {'reference':'local-gpu-bridge/'+name,'bytes':len(content)}
 
 class Tests(unittest.TestCase):
+    def test_remote_git_branch_tools_use_fixed_authenticated_routes(self):
+        kinds = {tool['name']: tool for tool in client_module.TOOLS}
+        self.assertEqual(kinds['project_git_switch']['inputSchema']['required'], ['project_id','branch'])
+        self.assertEqual(kinds['project_git_branches']['inputSchema']['required'], ['project_id'])
+        with unittest.mock.patch.object(self.bridge.native, 'remote_git_branch') as branch:
+            branch.side_effect = [{'branches':['main','demo']}, {'branch':'demo','changed':True}]
+            args={'project_id':'test'}
+            self.assertEqual(self.client.call('project_git_branches',args)['branches'],['main','demo'])
+            self.assertTrue(self.client.call('project_git_switch',{**args,'branch':'demo'})['changed'])
+            self.assertEqual(branch.call_args_list,[
+                unittest.mock.call('branches',project_id='test'),
+                unittest.mock.call('switch_branch',project_id='test',branch='demo'),
+            ])
+        denied=urllib.request.Request(self.url+'/v1/native/git-switch',data=b'{}',
+                                      headers={'Content-Type':'application/json'})
+        with self.assertRaises(urllib.error.HTTPError) as failure:urllib.request.urlopen(denied)
+        self.assertEqual(failure.exception.code,403)
+        failure.exception.close()
+
     def test_unity_recovery_and_state_use_fixed_authenticated_routes(self):
         with unittest.mock.patch.object(self.bridge.native.unity,'editor_state',return_value={'state':'blocked_by_dialog','automated':False}) as state:
             self.assertEqual(self.client.call('unity_editor_state',{'project_id':'test'})['state'],'blocked_by_dialog')
@@ -200,7 +219,7 @@ class Tests(unittest.TestCase):
                   {'jsonrpc':'2.0','id':4,'method':'tools/call','params':{'name':'run_workflow','arguments':{'workflow_id':'connection-test','unexpected':'x'}}}]
         result=subprocess.run([sys.executable,str(pathlib.Path(__file__).parent/'plugin/client.py'),'--config',str(self.client_config)],input='\n'.join(json.dumps(m) for m in messages)+'\n',capture_output=True,text=True,timeout=15)
         self.assertEqual(result.returncode,0,result.stderr);lines=sorted((json.loads(line) for line in result.stdout.splitlines()),key=lambda reply:reply['id'])
-        self.assertEqual(len(lines),4);self.assertEqual(len(lines[1]['result']['tools']),8)
+        self.assertEqual(len(lines),4);self.assertEqual(len(lines[1]['result']['tools']),len(client_module.TOOLS))
         self.assertFalse(lines[2]['result']['isError']);self.assertTrue(lines[3]['result']['isError'])
         self.assertNotIn(self.config['token'],result.stdout+result.stderr)
     def test_invalid_graph_and_endpoint(self):

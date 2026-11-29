@@ -1,6 +1,6 @@
 """Project-scoped synchronization and typed native MCP operations; no shell API."""
 import base64,copy,hashlib,ipaddress,json,math,os,pathlib,re,shutil,socket,stat,subprocess,threading,time,uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from render_capacity import RenderCapacity
 from native_process import EgressGuard,ManagedProcess
 from remote_privacy import remote_json, remote_text
@@ -496,6 +496,77 @@ class NativeControl:
                 return git_for(self,project,root).status()
         if operation not in ('pull','fetch'):raise ValueError('Only Git status, fetch and pull are exposed.')
         return self.queue({'project_id':project_id,'engine':'git','operation':operation,'arguments':{},'request_id':request_id or uuid.uuid4().hex})
+
+    def remote_git_branch(self, operation, project_id, branch=None):
+        if isinstance(branch, str) and remote_text(branch) != branch:
+            raise ValueError('This branch name is available only in the local project manager.')
+        result = self.manage_git_branch(project_id, operation, branch)
+        if operation == 'branches':
+            result['branches'] = [name for name in result['branches'] if remote_text(name) == name]
+        return result
+
+    def manage_git_branch(self, project_id, operation, branch=None):
+        """List or change the checkout of an approved render project."""
+        from native_git import git_for
+        from native_unity import startup_lock
+
+        with self.operation(project_id, busy_timeout=0) as (project, root):
+            git = git_for(self, project, root)
+            if operation == 'branches' and branch is None:
+                return git.branch_options()
+            if operation != 'switch_branch':
+                raise ValueError('Select a Git branch operation.')
+            if self.capacity.occupied(root, include_operation=False):
+                raise ValueError('Close the active project editor before switching branches.')
+
+            before, target, paths = git.prepare_switch(branch)
+            previous_subdir = project.get('unity_subdir', '')
+            marker = 'ProjectSettings/ProjectVersion.txt'
+            path_set = set(paths)
+            unity_dirs = []
+            for path in paths:
+                if path != marker and not path.endswith('/' + marker):
+                    continue
+                prefix = path[:-len(marker)]
+                if prefix + 'Packages/manifest.json' in path_set and any(
+                    name.startswith(prefix + 'Assets/') for name in paths
+                ):
+                    unity_dirs.append(prefix.rstrip('/'))
+            unity_subdir = previous_subdir
+            if unity_dirs and previous_subdir not in unity_dirs:
+                if len(unity_dirs) != 1:
+                    raise ValueError('Select the Unity subfolder in project settings before switching to a branch with multiple Unity projects.')
+                unity_subdir = clean_relative(unity_dirs[0]) if unity_dirs[0] else ''
+
+            original_unity = inside(root, previous_subdir) if previous_subdir else root
+            has_unity = (original_unity / marker).is_file()
+            changed = before['branch'] != branch or before['head'] != target
+            updated = {**project, 'git': {**project['git'], 'branch': branch}, 'unity_subdir': unity_subdir}
+            with startup_lock(original_unity) if has_unity else nullcontext():
+                if changed:
+                    git.checkout_branch(branch, target)
+                try:
+                    with self.lock:
+                        records = self.config['native']['projects']
+                        index = next((i for i, item in enumerate(records) if item is project), None)
+                        if index is None:
+                            raise ValueError('Project settings changed during the switch. Refresh and try again.')
+                        records[index] = updated
+                        try:
+                            if self.save_config:
+                                self.save_config()
+                        except Exception:
+                            records[index] = project
+                            raise
+                except Exception:
+                    if changed:
+                        try:
+                            git.checkout_branch(before['branch'], before['head'])
+                        except ValueError:
+                            raise ValueError('Project settings could not be saved and Git could not restore the previous branch. Inspect the local project before retrying.') from None
+                    raise ValueError('Project settings could not be saved. The original Git checkout was preserved.') from None
+            return {'branch': branch, 'head': target, 'unity_subdir': unity_subdir, 'changed': changed}
+
     def queue(self,body):
         project_id=body.get('project_id');project,root=self.project(project_id);engine=body.get('engine');operation=body.get('operation');args=body.get('arguments',{})
         pulls_first=bool(project.get('git',{}).get('enabled') and project.get('git',{}).get('auto_pull_before_render'))

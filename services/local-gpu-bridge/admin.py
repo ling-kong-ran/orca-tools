@@ -35,7 +35,10 @@ def start_admin(bridge, port=18773):
                     if self.path=='/api/native/project':return self.send(200,bridge.native.manage_project(body))
                     if self.path=='/api/native/stop-vroid':return self.send(200,bridge.native.vroid.stop(**body))
                     if self.path=='/api/native/stop-blender':return self.send(200,bridge.native.stop_blender(**body))
-                    if self.path=='/api/native/git':return self.send(200,bridge.native.project_git(**body))
+                    if self.path=='/api/native/git':
+                        if isinstance(body,dict) and body.get('operation') in ('branches','switch_branch'):
+                            return self.send(200,bridge.native.manage_git_branch(**body))
+                        return self.send(200,bridge.native.project_git(**body))
                     if self.path=='/api/native/blender-cancel':return self.send(200,bridge.native.cancel_blender(**body))
                     if self.path=='/api/native/unity-start':return self.send(200,bridge.native.unity.start(**body))
                     if self.path=='/api/native/unity-stop':return self.send(200,bridge.native.unity.stop(**body))

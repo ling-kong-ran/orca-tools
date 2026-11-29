@@ -74,6 +74,20 @@ class UnityTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.control.start('different')
         self.control.stop('approved');self.assertFalse(self.control.status()['connected'])
 
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows Unity launch environment')
+    def test_unity_restores_package_manager_profile_without_forwarding_secrets(self):
+        worker_env = {'PROGRAMDATA': 'D:/SharedData', 'SystemRoot': 'C:/Windows', 'API_KEY': 'test-only'}
+        with patch('native_unity.os.environ', worker_env):
+            self.control.start('approved')
+            env = self.calls[0][0][3]
+            self.assertEqual(env['ALLUSERSPROFILE'], 'D:/SharedData')
+            self.assertNotIn('API_KEY', env)
+            worker_env['ALLUSERSPROFILE'] = 'E:/ConfiguredProfile'
+            self.assertEqual(self.control.environment()['ALLUSERSPROFILE'], 'E:/ConfiguredProfile')
+            del worker_env['ALLUSERSPROFILE']
+            del worker_env['PROGRAMDATA']
+            self.assertEqual(pathlib.Path(self.control.environment()['ALLUSERSPROFILE']), pathlib.Path('C:/ProgramData'))
+
     def test_recover_requires_explicit_discard_and_never_repeats_a_request(self):
         self.control.start('approved');old=self.control.editor
         for discard in (False,None,1,'true'):

@@ -122,6 +122,12 @@ class UnityControl:
         data = pathlib.Path(settings.get('unity_data_dir') or self.native.root / 'unity')
         env = {k:v for k,v in os.environ.items() if not any(s in k.upper() for s in
             ('TOKEN', 'SECRET', 'PASSWORD', 'CREDENTIAL', 'API_KEY', 'CLAUDE_', 'ORCA_'))}
+        # UPM reads ALLUSERSPROFILE when locating its global configuration.
+        # Orca's plugin worker supplies PROGRAMDATA but omits this legacy alias.
+        if os.name == 'nt' and not env.get('ALLUSERSPROFILE'):
+            system_root = pathlib.Path(os.environ.get('SystemRoot') or 'C:/Windows')
+            program_data = pathlib.Path(system_root.anchor) / 'ProgramData'
+            env['ALLUSERSPROFILE'] = os.environ.get('PROGRAMDATA') or str(program_data)
         for key, folder in [('TEMP','temp'),('TMP','temp'),('UPM_CACHE_ROOT','upm'),('ASSETSTORE_CACHE_PATH','assets')]:
             target = (self.session_dir if folder=='temp' and self.session_dir else data) / folder; target.mkdir(parents=True, exist_ok=True); env[key] = str(target)
         env.update(TZ='UTC', UNITY_NO_CONSENT_PROMPT='1', UNITY_NO_CRASH_REPORT='1',
