@@ -23,9 +23,12 @@ def resource_slots():
     slots = min((memory.free - 2*gib) // (2*gib), (memory.commit_free - 2*gib) // (4*gib))
     if slots <= 0:
         return 0
+    # Toolkit launchers can omit ProgramFiles from the child environment.
+    windows = Path(os.environ.get('SystemRoot') or os.environ.get('WINDIR') or 'C:/Windows')
+    program_files = Path(os.environ.get('ProgramFiles') or Path(windows.anchor)/'Program Files')
     # Only read aggregate free memory. Never invoke a PATH-provided executable.
-    for exe in (Path(os.environ['SystemRoot'])/'System32/nvidia-smi.exe',
-                Path(os.environ['ProgramFiles'])/'NVIDIA Corporation/NVSMI/nvidia-smi.exe'):
+    for exe in (windows/'System32/nvidia-smi.exe',
+                program_files/'NVIDIA Corporation/NVSMI/nvidia-smi.exe'):
         if exe.is_file():
             try:
                 result = subprocess.run([str(exe),'--query-gpu=memory.free','--format=csv,noheader,nounits'],
