@@ -58,6 +58,8 @@ JSON Schema 的标准 `$schema` 标识符按精确白名单保留，不作为资
 
 ## 登录（每台电脑一次）
 
+Windows 上会自动查找系统级和当前用户安装的 Chrome 或 Edge，包括 `Program Files (x86)`。自定义安装位置可以在 GPU 机的桥接配置里设置 `tripo.browser` 为浏览器可执行文件的绝对路径。远端状态出现 `BROWSER_NOT_FOUND` 时，先在 GPU 机检查浏览器安装或此配置。
+
 ```powershell
 python scripts/tripo-login.py            # 按配置的 region
 python scripts/tripo-login.py --region cn

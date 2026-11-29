@@ -287,11 +287,25 @@ def backend_gone(result):
 
 
 def find_browser(configured=None):
-    names = [configured] if configured else []
-    for base in (os.environ.get('ProgramFiles', ''), os.environ.get('ProgramFiles(x86)', ''), str(LOCAL)):
-        names += [base + '/Google/Chrome/Application/chrome.exe', base + '/Microsoft/Edge/Application/msedge.exe']
-    for name in names:
-        if name and pathlib.Path(name).is_file(): return str(pathlib.Path(name))
+    for name in (configured, os.environ.get('TRIPO_CHROME_EXECUTABLE')):
+        if name and pathlib.Path(name).is_file():
+            return str(pathlib.Path(name))
+
+    # Orca plugin workers can omit ProgramFiles. Recover the normal installation
+    # directories from the system drive, including Edge's x86 install location.
+    system_root = pathlib.Path(os.environ.get('SystemRoot') or os.environ.get('WINDIR') or 'C:/Windows')
+    system_drive = os.environ.get('SystemDrive') or system_root.drive
+    default_folders = ()
+    if system_drive:
+        root = pathlib.Path(system_drive + '/')
+        default_folders = (root / 'Program Files', root / 'Program Files (x86)')
+    folders = (os.environ.get('ProgramFiles'), os.environ.get('ProgramFiles(x86)'),
+               LOCAL, os.environ.get('ProgramW6432'), *default_folders)
+    for folder in dict.fromkeys(pathlib.Path(folder) for folder in folders if folder):
+        for relative in ('Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe'):
+            candidate = folder / relative
+            if candidate.is_file():
+                return str(candidate)
     raise ValueError('Install Google Chrome or Microsoft Edge for the Tripo login browser.')
 
 
@@ -549,8 +563,13 @@ class TripoControl:
             if isinstance(status.get('scheduler'), dict):
                 output['scheduler'] = {k: status['scheduler'][k] for k in
                     ('accepting', 'queued', 'running', 'concurrencyLimit', 'failed', 'succeeded') if k in status['scheduler']}
-            if isinstance(status.get('watchdog'), dict):
-                output['watchdog'] = {k: status['watchdog'][k] for k in ('state', 'running') if k in status['watchdog']}
+            watchdog = status.get('watchdog')
+            if isinstance(watchdog, dict):
+                output['watchdog'] = {k: watchdog[k] for k in ('state', 'running') if k in watchdog}
+                error = watchdog.get('last_error')
+                if isinstance(error, dict) and error.get('code') == 'BROWSER_NOT_FOUND':
+                    output['watchdog']['last_error'] = {'code': 'BROWSER_NOT_FOUND',
+                        'message': 'Chrome or Edge was not found on the GPU computer. Install it or set tripo.browser in the local bridge config.'}
             balance = status.get('balance', {})
             if isinstance(balance, dict):
                 wallet = balance.get('summary', {}).get('wallet', {})

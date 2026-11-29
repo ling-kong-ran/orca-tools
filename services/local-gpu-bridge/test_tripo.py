@@ -48,6 +48,32 @@ class TripoTests(unittest.TestCase):
         self.control = TripoControl(self.config, command=[sys.executable, str(fake)])
         self.addCleanup(self.control.stop)
 
+    def test_environment_pins_edge_when_orca_omits_program_files(self):
+        edge = self.root / 'Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+        edge.parent.mkdir(parents=True)
+        edge.touch()
+        with unittest.mock.patch.dict(native_tripo.os.environ, {'SystemDrive': str(self.root)}, clear=True):
+            self.assertEqual(self.control.environment()['TRIPO_CHROME_EXECUTABLE'], str(edge))
+
+    def test_browser_overrides_take_precedence_over_install_defaults(self):
+        configured_edge = self.root / 'msedge.exe'
+        environment_chrome = self.root / 'chrome.exe'
+        configured_edge.touch()
+        environment_chrome.touch()
+        with unittest.mock.patch.dict(native_tripo.os.environ, {'TRIPO_CHROME_EXECUTABLE': str(environment_chrome)}, clear=True):
+            self.assertEqual(native_tripo.find_browser(configured_edge), str(configured_edge))
+            self.assertEqual(native_tripo.find_browser(), str(environment_chrome))
+
+    def test_missing_browser_diagnostic_excludes_paths_and_upstream_details(self):
+        raw = {'session': {'authenticated': False}, 'watchdog': {'state': 'stopped',
+               'last_error': {'code': 'BROWSER_NOT_FOUND', 'message': 'private path', 'stage': 'browser_launch'}}}
+        status = self.control.necessary_status({'structuredContent': raw})['structuredContent']
+        self.assertEqual(status['watchdog']['last_error']['code'], 'BROWSER_NOT_FOUND')
+        self.assertNotIn('private path', json.dumps(status))
+        raw['watchdog']['last_error']['code'] = 'UNKNOWN_ERROR'
+        status = self.control.necessary_status({'structuredContent': raw})['structuredContent']
+        self.assertNotIn('last_error', status['watchdog'])
+
     @unittest.skipUnless(shutil.which('node'), 'Node.js is required for runtime patch tests')
     def test_china_storage_endpoint_is_pinned_and_disables_aws_acceleration(self):
         code = '''const TripoError=Error;const transport={useAccelerateEndpoint:true};
