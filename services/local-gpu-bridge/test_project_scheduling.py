@@ -69,6 +69,21 @@ class SchedulingTests(unittest.TestCase):
         self.assertEqual(self.native.capacity.status()['in_use'],1)
         self.native.unity.stop(self.projects[1])
 
+    def test_running_unity_can_be_rediscovered_while_project_is_busy(self):
+        project = self.projects[0]
+        process = Process()
+        with patch.object(self.native, 'process_factory', return_value=process) as launch:
+            self.native.unity.start(project)
+            session = self.native.unity.session(project)
+            with self.native.operation(project, 'blender'):
+                with patch.object(self.native.unity, 'dispatch', side_effect=AssertionError('project gate entered')):
+                    self.assertTrue(self.native.unity.start(project)['already_running'])
+                    with patch.object(session, 'tools', return_value={'tools':[]}) as catalog:
+                        self.native.unity.tools(project)
+                        catalog.assert_called_once_with(project)
+            launch.assert_called_once()
+            self.native.unity.stop(project)
+
     def test_two_blender_workers_receive_only_their_project_requests(self):
         barrier = threading.Barrier(2,timeout=4)
         workers = []

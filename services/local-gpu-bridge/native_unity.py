@@ -217,13 +217,21 @@ class UnityControl:
             return result
         finally:self.lock.release()
 
+    def running_start(self, project_id):
+        # The caller holds the editor session lock.
+        if self.editor is None or self.editor.poll() is not None:
+            return None
+        if self.editor_project != project_id:
+            raise ValueError('Stop the managed Unity Editor before switching projects.')
+        return {'started':True, 'project_id':project_id, 'already_running':True}
+
     def start(self, project_id):
         with self.lock:
             project, root = self.project(project_id)
             self.native.guard.require('unity'); self.native.guard.require('unity-cli')
-            if self.editor and self.editor.poll() is None:
-                if self.editor_project != project_id: raise ValueError('Stop the managed Unity Editor before switching projects.')
-                return {'started':True,'project_id':project_id,'already_running':True}
+            running = self.running_start(project_id)
+            if running:
+                return running
             if self.editor: self.editor.close(); self.editor = None
             self.close_rpc()
             with startup_lock(root):
@@ -440,7 +448,7 @@ class UnityProjects:
     def dispatch(self, project_id, method, *args):
         launching = method in ('start','recover')
         with self.native.operation(project_id,'unity' if launching else None,
-                                   busy_timeout=2 if method=='recover' else 180) as (_,root):
+                                   busy_timeout=2 if method=='recover' else 45 if method=='start' else 180) as (_,root):
             session = self.session(project_id)
             try:
                 return getattr(session,method)(project_id,*args)
@@ -449,6 +457,16 @@ class UnityProjects:
                     self.native.capacity.track(('unity',root,project_id),session.editor)
 
     def start(self, project_id):
+        session = self.session(project_id)
+        if session.lock.acquire(blocking=False):
+            try:
+                running = session.running_start(project_id)
+                if running:
+                    self.native.guard.require('unity')
+                    self.native.guard.require('unity-cli')
+                    return running
+            finally:
+                session.lock.release()
         return self.dispatch(project_id,'start')
 
     def stop(self, project_id):
@@ -458,7 +476,8 @@ class UnityProjects:
         return self.dispatch(project_id,'recover',discard_changes,request_id)
 
     def tools(self, project_id):
-        return self.dispatch(project_id,'tools')
+        # Catalog discovery is read-only and serialized by the editor session itself.
+        return self.session(project_id).tools(project_id)
 
     def call(self, project_id, name, arguments=None):
         return self.dispatch(project_id,'call',name,arguments)
