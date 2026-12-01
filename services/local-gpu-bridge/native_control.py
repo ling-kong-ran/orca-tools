@@ -73,7 +73,7 @@ class NativeControl:
             config.setdefault('native',{})['media_tools']=json.loads(media_settings.read_text(encoding='utf-8'))
         self.save_config=save_config;self.guard=guard or EgressGuard(config.get('native',{}));self.process_factory=process_factory
         self.lock = threading.RLock()
-        self.capacity = RenderCapacity(config.get('native', {}).get('render_concurrency', 2))
+        self.capacity = RenderCapacity(config.get('native', {}).get('render_concurrency'))
         self.blenders = {}
         self.jobs={};self.plans={}
         from native_vroid import VroidProjects
@@ -472,7 +472,7 @@ class NativeControl:
             previous=latest_attempt(self.jobs,request_id,fingerprint)
             if previous:return self.public_job(previous)
             validate_request(root,**args)
-            if sum(j['status'] in ('queued','running') for j in self.jobs.values())>=max(8,self.capacity.maximum * 2):raise ValueError('Native task queue is full.')
+            if sum(j['status'] in ('queued','running') for j in self.jobs.values())>=self.capacity.queue_limit():raise ValueError('Native task queue is full.')
             job={'id':uuid.uuid4().hex,'request_id':request_id,'fingerprint':fingerprint,'project_id':project_id,'engine':'archive','operation':'extract','arguments':args,'status':'queued','created_at':time.time(),'artifacts':[]}
             self.jobs[job['id']]=job;self.save_job(job)
             threading.Thread(target=self.run_archive,args=(job,),daemon=True).start()
@@ -589,7 +589,7 @@ class NativeControl:
             previous=latest_attempt(self.jobs,request_id,fingerprint)
             if previous and previous['status']!='failed':
                 return self.public_job(previous)
-            if sum(j['status'] in ('queued','running') for j in self.jobs.values())>=max(8,self.capacity.maximum * 2):raise ValueError('Native task queue is full.')
+            if sum(j['status'] in ('queued','running') for j in self.jobs.values())>=self.capacity.queue_limit():raise ValueError('Native task queue is full.')
             job={'id':uuid.uuid4().hex,'request_id':request_id,'fingerprint':fingerprint,'project_id':project_id,'engine':engine,'operation':operation,'arguments':args,'status':'queued','created_at':time.time(),'artifacts':[]}
             job.update(attempt_fields(previous))
             self.jobs[job['id']]=job;self.save_job(job)

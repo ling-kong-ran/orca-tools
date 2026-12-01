@@ -162,8 +162,26 @@ class SchedulingTests(unittest.TestCase):
         self.assertEqual(NativeControl(self.config).capacity.maximum,3)
         self.assertNotIn('render_capacity',self.native.status())
         self.assertEqual(self.native.status(local=True)['render_capacity']['maximum'],3)
-        for invalid in (0,33,True,'3',None):
+        for invalid in (0,33,True,'3'):
             with self.assertRaises(ValueError):self.native.set_render_capacity(invalid)
+
+    def test_auto_admits_by_memory_and_reuses_live_editors_under_pressure(self):
+        capacity = RenderCapacity(probe=lambda:40)
+        keys = [('unity', str(i)) for i in range(36)]
+        for key in keys:
+            with capacity.operation(key[1], key):
+                capacity.track(key, Process())
+        self.assertEqual(capacity.status()['in_use'], 36)
+        self.assertGreaterEqual(capacity.queue_limit(), 36)
+        capacity.probe = lambda:0
+        capacity.sample_at = 0
+        with capacity.operation(keys[0][1], keys[0]):
+            self.assertEqual(capacity.status()['in_use'], 36)
+        with self.assertRaisesRegex(ValueError, 'memory'):
+            with capacity.operation('new', ('blender','new')):
+                pass
+        self.native.set_render_capacity(None)
+        self.assertIsNone(NativeControl(self.config).capacity.maximum)
 
     def test_project_queue_does_not_block_another_workspace_or_status(self):
         a,b = self.projects

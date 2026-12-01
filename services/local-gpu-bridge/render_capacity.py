@@ -2,8 +2,6 @@
 import ctypes
 from contextlib import contextmanager
 import os
-from pathlib import Path
-import subprocess
 import threading
 import time
 
@@ -21,28 +19,11 @@ def resource_slots():
         return None
     gib = 1024 ** 3
     slots = min((memory.free - 2*gib) // (2*gib), (memory.commit_free - 2*gib) // (4*gib))
-    if slots <= 0:
-        return 0
-    # Toolkit launchers can omit ProgramFiles from the child environment.
-    windows = Path(os.environ.get('SystemRoot') or os.environ.get('WINDIR') or 'C:/Windows')
-    program_files = Path(os.environ.get('ProgramFiles') or Path(windows.anchor)/'Program Files')
-    # Only read aggregate free memory. Never invoke a PATH-provided executable.
-    for exe in (windows/'System32/nvidia-smi.exe',
-                program_files/'NVIDIA Corporation/NVSMI/nvidia-smi.exe'):
-        if exe.is_file():
-            try:
-                result = subprocess.run([str(exe),'--query-gpu=memory.free','--format=csv,noheader,nounits'],
-                    capture_output=True, text=True, timeout=2, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
-                free_mib = min(int(line.strip()) for line in result.stdout.splitlines())
-                return max(0, min(slots, (free_mib - 512) // 1536))
-            except (OSError, ValueError, subprocess.SubprocessError):
-                continue
-    # A host without dedicated GPU telemetry can still budget physical and commit memory.
     return max(0, slots)
 
 
 class RenderCapacity:
-    def __init__(self, maximum=2, probe=resource_slots):
+    def __init__(self, maximum=None, probe=resource_slots):
         self.maximum = self.validate(maximum)
         self.probe = probe
         self.condition = threading.Condition()
@@ -56,6 +37,8 @@ class RenderCapacity:
 
     @staticmethod
     def validate(value):
+        if value is None:
+            return None
         if type(value) is not int or not 1 <= value <= 32:
             raise ValueError('Render concurrency must be an integer from 1 to 32.')
         return value
@@ -82,15 +65,22 @@ class RenderCapacity:
             self.sample_at = now + 2
         self.warming = {key: until for key, until in self.warming.items() if key in used and until > now}
         if self.sample is None:
-            limit = min(1, self.maximum)
+            limit = 1
         else:
-            limit = min(self.maximum, len(used) + max(0, self.sample - len(self.warming)))
+            limit = len(used) + max(0, self.sample - len(self.warming))
+        if self.maximum is not None:
+            limit = min(self.maximum, limit)
         return used, limit
 
     def status(self):
         with self.condition:
             used, limit = self.counts()
             return {'maximum':self.maximum, 'effective':limit, 'in_use':len(used)}
+
+    def queue_limit(self):
+        with self.condition:
+            limit = self.maximum if self.maximum is not None else self.counts()[1]
+            return max(8, 2 * limit)
 
     def track(self, key, process, *, exclusive=False):
         with self.condition:
@@ -121,7 +111,11 @@ class RenderCapacity:
                 if self.project_available(root) and available:
                     break
                 if not available and not queue:
-                    raise ValueError('Render capacity is busy. Retry after a project stops or resources become available.')
+                    if self.maximum is not None and len(used) >= self.maximum:
+                        raise ValueError('Render capacity is busy. The configured concurrency limit has been reached.')
+                    if self.sample is None:
+                        raise ValueError('Render capacity is busy. Available host memory could not be measured.')
+                    raise ValueError('Render capacity is busy. Insufficient available memory for another instance after startup reservations.')
                 if deadline is not None and time.monotonic() >= deadline:
                     raise ValueError('A project operation is still in flight. Retry after it finishes.')
                 self.condition.wait(1)

@@ -10,7 +10,7 @@
 <div id="native-message" role="status"></div>
 <form id="capacity-form" hidden>
 <label for="render-maximum">渲染并发上限</label>
-<div class="project-actions"><input id="render-maximum" type="number" min="1" max="32" step="1" required style="width:6em"><button>保存上限</button><span id="render-usage" role="status"></span></div>
+<div class="project-actions"><input id="render-maximum" type="number" min="1" max="32" step="1" placeholder="Auto" style="width:6em"><button>保存上限</button><span id="render-usage" role="status"></span></div>
 </form>
 <form id="project-form" hidden>
 <h3 id="form-title">登记项目</h3>
@@ -55,8 +55,8 @@ async function nativeState(){clearTimeout(nativeRefreshTimer);const data=await a
  if(capacity){
   $('capacity-form').hidden=false;
   const field=$('render-maximum');
-  if(!field.value || field.value===field.defaultValue){field.value=capacity.maximum;}
-  field.defaultValue=capacity.maximum;
+  if(field.value===field.defaultValue){field.value=capacity.maximum ?? '';}
+  field.defaultValue=capacity.maximum ?? '';
   $('render-usage').textContent='已占用 '+capacity.in_use+' · 当前可用总上限 '+capacity.effective;
  }
  projects=data.projects;renderProjects();
