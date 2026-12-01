@@ -139,7 +139,8 @@ UNITY_TOOLS = NATIVE_COMMON + [
     tool('unity_editor_state','Read managed Unity automation mode and Pipeline health without waiting on the Editor main thread. Reports covered blocking dialogs with filtered text. Detection is Pipeline-only: older Editors, OS file pickers and third-party dialogs may be missed even when ready=true. No tokens, ports, hardware or local paths are returned.',{'project_id':STR},['project_id']),
     tool('unity_recover','Restart ONLY the approved managed Unity Editor in automated mode when blocked. Requires discard_changes=true: unsaved edits are lost; save wanted changes first. Does not restart GPU Bridge or Blender and never retries the interrupted edit. Returns immediately after launch; poll unity_editor_state then unity_tools. Do not repeatedly restart a compiling/importing Editor. Reuse request_id after an uncertain response within the same Bridge session; after a Bridge restart inspect state first.',{'project_id':STR,'discard_changes':{'type':'boolean'},'request_id':{'type':'string','pattern':'^[a-f0-9]{32}$'}},['project_id','discard_changes'],False),
     tool('unity_stop','Stop only the managed Unity Editor for this project. Save scene changes through an exposed Editor tool first.',{'project_id':STR},['project_id'],False),
-    tool('unity_tools','List the official Unity Pipeline tools exposed by this managed project. Shell, arbitrary C# eval, account and system tools are excluded.',{'project_id':STR},['project_id']),
+    tool('unity_tools','List operation names. Use query to search names and descriptions, name for one exact input schema, or full=true for the complete catalog.',
+         {'project_id':STR,'query':STR,'name':STR,'full':{'type':'boolean'}},['project_id']),
     tool('unity_call','Invoke a tool discovered with unity_tools. For game_view or scene_view, use the returned project_id and path with download_project_file to stream the PNG. No automatic retry of edits.',{'project_id':STR,'name':STR,'arguments':{'type':'object'}},['project_id','name'],False),
 ]
 
@@ -290,6 +291,29 @@ class Client:
             else: raise ValueError('No unused output filename is available.')
             return download_receipt(target, size, digest.hexdigest())
         finally: partial.unlink(missing_ok=True)
+    def unity_catalog(self, args):
+        query = args.get('query', '').strip()
+        name = args.get('name')
+        full = args.get('full', False)
+        if sum((bool(query), name is not None, full)) > 1:
+            raise ValueError('Choose one of query, name, or full.')
+        if name is not None and not name.strip():
+            raise ValueError('Specify an exact operation name.')
+        catalog = self.request('/v1/unity/tools', {'project_id': args['project_id']})
+        if full:
+            return catalog
+        entries = catalog['tools']
+        if name is not None:
+            matches = [entry for entry in entries if entry['name'] == name]
+        else:
+            terms = query.casefold().split()
+            matches = []
+            for entry in entries:
+                searchable = (entry['name'] + ' ' + entry.get('description', '')).casefold()
+                if all(term in searchable for term in terms):
+                    matches.append(entry['name'])
+        return {**catalog, 'tools': matches}
+
     def call(self, name, args):
         if name=='session_workspace' and args.get('new') is True:
             return self.request('/v1/native/workspace',{'session_id':uuid.uuid4().hex})
@@ -305,7 +329,8 @@ class Client:
             body=dict(args);body.setdefault('request_id',uuid.uuid4().hex)
             try:return self.request('/v1/unity/recover',body)
             except ValueError as e:raise ValueError(str(e)+' request_id='+body['request_id']) from None
-        if name in ('unity_start','unity_stop','unity_tools','unity_call'):
+        if name=='unity_tools':return self.unity_catalog(args)
+        if name in ('unity_start','unity_stop','unity_call'):
             return self.request('/v1/unity/'+name[6:],args)
         if name=='tripo_upload':return self.tripo_upload(args)
         if name=='tripo_download':return self.tripo_download(args)

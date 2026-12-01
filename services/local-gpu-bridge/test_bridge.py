@@ -19,6 +19,32 @@ class FakeAdapter:
     def upload(self,name,content):return {'reference':'local-gpu-bridge/'+name,'bytes':len(content)}
 
 class Tests(unittest.TestCase):
+    def test_unity_catalog_projects_names_search_and_exact_schema(self):
+        entries = [
+            {'name':'console.get','description':'Read compiler warnings','inputSchema':{'type':'object'}},
+            {'name':'test.list','description':'List tests','inputSchema':{'type':'object'}},
+        ]
+        catalog = {'tools':entries, 'ready':False, 'diagnostic':{'code':'compile_errors'}}
+        args = {'project_id':'fixture'}
+        with unittest.mock.patch.object(self.client, 'request', return_value=catalog) as request:
+            for options, expected in [
+                ({}, ['console.get','test.list']),
+                ({'query':'WARN console'}, ['console.get']),
+                ({'query':'missing'}, []),
+                ({'name':'console.get'}, entries[:1]),
+                ({'name':'console'}, []),
+                ({'full':True}, entries),
+            ]:
+                result = self.client.call('unity_tools', {**args, **options})
+                self.assertEqual(result, {**catalog, 'tools':expected})
+                request.assert_called_with('/v1/unity/tools', args)
+            with self.assertRaises(ValueError):
+                self.client.call('unity_tools', {**args, 'query':'get', 'name':'console.get'})
+            call = {**args, 'name':'console.get', 'arguments':{}}
+            self.client.call('unity_call', call)
+            request.assert_called_with('/v1/unity/call', call)
+        self.assertEqual(catalog['tools'], entries)
+
     def test_remote_git_branch_tools_use_fixed_authenticated_routes(self):
         kinds = {tool['name']: tool for tool in client_module.TOOLS}
         self.assertEqual(kinds['project_git_switch']['inputSchema']['required'], ['project_id','branch'])
