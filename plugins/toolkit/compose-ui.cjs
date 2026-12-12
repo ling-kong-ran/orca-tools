@@ -20,7 +20,7 @@ function compose(initial='overview'){
   // Static source assembled on the server, not evaluated or fetched as code.
   // Shadow roots isolate old IDs and module state without nested pages/iframes.
   const markup=JSON.stringify('<style>'+f.style+'\n'+skin+'</style>'+f.content).replaceAll('<','\\u003c');
-  return `window.toolkitModules.${name}=()=>{const host=window.document.getElementById('${name}-module');const root=host.attachShadow({mode:'open'});root.innerHTML=${markup};const document={getElementById:id=>root.getElementById(id),querySelector:q=>root.querySelector(q),createElement:tag=>window.document.createElement(tag),createTextNode:text=>window.document.createTextNode(text),get visibilityState(){return !host.hidden&&window.document.visibilityState==='visible'?'visible':'hidden';}};${script}\n};`;
+  return `window.toolkitModules.${name}=()=>{const host=window.document.getElementById('${name}-module');const root=host.attachShadow({mode:'open'});root.innerHTML=${markup};const document={getElementById:id=>root.getElementById(id),querySelector:q=>root.querySelector(q),querySelectorAll:q=>root.querySelectorAll(q),createElement:tag=>window.document.createElement(tag),createTextNode:text=>window.document.createTextNode(text),get visibilityState(){return !host.hidden&&window.document.visibilityState==='visible'?'visible':'hidden';}};${script}\n};`;
  }).join('\n');
  return shell.replace('__MODULE_SCRIPTS__',scripts).replace('__INITIAL_VIEW__',initial);
 }

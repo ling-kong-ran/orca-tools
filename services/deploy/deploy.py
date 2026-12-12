@@ -62,7 +62,7 @@ def serve(engine, port=0, parent_stdio=False, open_browser=False):
                 return self.send(403, {'error': 'Invalid Host.'})
             if self.command == 'GET' and self.path == '/':
                 source = pathlib.Path(__file__).with_name('ui.html').read_text(encoding='utf-8')
-                html = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orca 部署中心</title><body>' + source.replace('__TOKEN__', token) + '</body></html>'
+                html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orca Deploy Center</title><body>' + source.replace('__TOKEN__', token) + '</body></html>'
                 return self.send(200, html, 'text/html; charset=utf-8')
             supplied = self.headers.get('X-Toolkit-Token', '')
             if not hmac.compare_digest(supplied.encode(), token.encode()):
