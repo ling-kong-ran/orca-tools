@@ -47,7 +47,8 @@ test('a configured Tripo Studio service is reported with the online bridge, neve
 test('health checks reject public endpoints and require both manager content and a live listener',async()=>{
  const f=fixture();let server;try{
  fs.writeFileSync(path.join(f.local,'LocalGpuBridge','config.json'),JSON.stringify({listen:'8.8.8.8',port:18772}));assert.throws(()=>configuration(f.local),/private/);
- server=http.createServer((req,res)=>res.end('<title>GPU Workflows</title>'));await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;
+ const page=fs.readFileSync(path.join(__dirname,'../../services/local-gpu-bridge/admin.html'));
+ server=http.createServer((req,res)=>res.end(page));await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;
  assert.equal(await managerReady(port),true);assert.equal(await tcpReady('127.0.0.1',port),true);
  await new Promise(resolve=>server.close(resolve));server=null;
  assert.equal(await tcpReady('127.0.0.1',port),false);assert.equal(await managerReady(port),false);
