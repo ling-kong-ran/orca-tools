@@ -128,6 +128,16 @@ class UnityControl:
             system_root = pathlib.Path(os.environ.get('SystemRoot') or 'C:/Windows')
             program_data = pathlib.Path(system_root.anchor) / 'ProgramData'
             env['ALLUSERSPROFILE'] = os.environ.get('PROGRAMDATA') or str(program_data)
+        # Bee locates vswhere.exe under ProgramFiles(x86), which plugin workers can omit.
+        if os.name == 'nt' and not env.get('PROGRAMFILES(X86)'):
+            import winreg
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Microsoft\Windows\CurrentVersion',
+                                    0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
+                    env['PROGRAMFILES(X86)'] = winreg.QueryValueEx(key, 'ProgramFilesDir (x86)')[0]
+            except OSError:
+                system_root = pathlib.Path(os.environ.get('SystemRoot') or 'C:/Windows')
+                env['PROGRAMFILES(X86)'] = str(pathlib.Path(system_root.anchor) / 'Program Files (x86)')
         for key, folder in [('TEMP','temp'),('TMP','temp'),('UPM_CACHE_ROOT','upm'),('ASSETSTORE_CACHE_PATH','assets')]:
             target = (self.session_dir if folder=='temp' and self.session_dir else data) / folder; target.mkdir(parents=True, exist_ok=True); env[key] = str(target)
         env.update(TZ='UTC', UNITY_NO_CONSENT_PROMPT='1', UNITY_NO_CRASH_REPORT='1',

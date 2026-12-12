@@ -88,6 +88,20 @@ class UnityTests(unittest.TestCase):
             del worker_env['PROGRAMDATA']
             self.assertEqual(pathlib.Path(self.control.environment()['ALLUSERSPROFILE']), pathlib.Path('C:/ProgramData'))
 
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows Unity launch environment')
+    def test_unity_restores_vswhere_root_only_when_missing(self):
+        worker_env = {'SystemRoot': 'D:/Windows', 'ALLUSERSPROFILE': 'D:/ProgramData'}
+        with patch('native_unity.os.environ', worker_env), patch('winreg.OpenKey') as open_key, \
+                patch('winreg.QueryValueEx', return_value=('E:/Apps (x86)', 1)):
+            self.control.start('approved')
+            self.assertEqual(self.calls[0][0][3]['PROGRAMFILES(X86)'], 'E:/Apps (x86)')
+            self.assertNotIn('PROGRAMFILES(X86)', worker_env)
+            open_key.side_effect = OSError
+            self.assertEqual(pathlib.Path(self.control.environment()['PROGRAMFILES(X86)']),
+                             pathlib.Path('D:/Program Files (x86)'))
+            worker_env['PROGRAMFILES(X86)'] = 'F:/Custom'
+            self.assertEqual(self.control.environment()['PROGRAMFILES(X86)'], 'F:/Custom')
+
     def test_recover_requires_explicit_discard_and_never_repeats_a_request(self):
         self.control.start('approved');old=self.control.editor
         for discard in (False,None,1,'true'):
