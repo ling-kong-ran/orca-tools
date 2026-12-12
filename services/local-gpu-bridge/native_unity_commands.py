@@ -47,7 +47,7 @@ TOOLS = [
 BY_NAME = {t['name']:t for t in TOOLS}
 
 
-def invoke(control, project_id, name, arguments):
+def invoke(control, project_id, name, arguments, *, diagnostic=None):
     """No user command fragments: fixed CLI verb, fixed group, typed --key=value tokens."""
     from native_control import inside, private_text, PRIVATE_KEYS
     from remote_privacy import remote_json
@@ -61,6 +61,15 @@ def invoke(control, project_id, name, arguments):
         if not valid or ('enum' in schema and value not in schema['enum']): raise ValueError('Invalid Unity parameter: '+key)
     _, root=control.project(project_id)
     if 'tail' in args and not 1<=args['tail']<=200: raise ValueError('Console tail must be 1..200.')
+    if diagnostic is not None:
+        entries = diagnostic['entries']
+        data = {'source': 'startup_compile', 'diagnostic_code': diagnostic['code']}
+        if name == 'console.get':
+            data['entries'] = [] if args.get('level') in ('log', 'warn') else entries[-args.get('tail', 20):]
+        else:
+            data['error_count'] = len(entries)
+        return {'content': [{'type': 'text', 'text': json.dumps(data, ensure_ascii=False)}],
+                'isError': False}
     if name=='test.run': args.update(async_tests=True, timeout=60)
     if name=='package.list': args.update(scope='installed')
     if name=='package.search': args.update(timeout=30)

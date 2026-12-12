@@ -141,6 +141,43 @@ class UnityTests(unittest.TestCase):
         self.control.start('approved')
         self.assertEqual(self.control.editor_state('approved')['state'],'unreachable')
 
+    def test_compile_diagnostics_are_available_without_pipeline_and_filter_private_data(self):
+        self.control.start('approved')
+        first = r"Assets\UI\HintCard.cs(53,96): error CS1061: Missing method for private@example.invalid at https://secret.invalid/path"
+        second = r"Assets\UI\GamepadCursor.cs(138,29): error CS0104: Ambiguous MouseButton with token=sample-secret and /home/local/account"
+        self.control.editor_log.write_text('\n'.join([first, second, second,
+            'machine info; private info', r'Assets\..\private.cs(9): error CS1001: Should not appear',
+            r'C:\private\project.cs(9): error CS1001: Should not appear']), encoding='utf-8')
+        with patch.object(self.control, 'ensure_rpc') as cli:
+            state = self.control.editor_state('approved')
+            self.assertEqual(state['state'], 'error')
+            self.assertTrue(state['running'])
+            errors = state['diagnostic']['entries']
+            self.assertEqual([(e['path'], e['line'], e['code']) for e in errors],
+                             [('Assets/UI/HintCard.cs', 53, 'CS1061'), ('Assets/UI/GamepadCursor.cs', 138, 'CS0104')])
+            for secret in ('private@example.invalid', 'secret.invalid', 'sample-secret', '/home/local', 'machine info', 'Should not appear'):
+                self.assertNotIn(secret, json.dumps(state))
+            self.assertEqual(self.control.tools('approved')['diagnostic'], state['diagnostic'])
+            reply = self.control.call('approved', 'console.get', {'tail': 1, 'level': 'error'})
+            self.assertEqual(json.loads(reply['content'][0]['text'])['entries'], errors[-1:])
+            status = self.control.call('approved', 'console.status')
+            self.assertEqual(json.loads(status['content'][0]['text'])['error_count'], 2)
+            with self.assertRaisesRegex(ValueError, 'HintCard.cs:53 CS1061'):
+                self.control.call('approved', 'game_view')
+            cli.assert_not_called()
+
+    def test_new_launch_and_healthy_pipeline_ignore_old_compile_errors(self):
+        self.control.start('approved')
+        old_error = 'Assets/Old.cs(1): error CS1001: Old failure'
+        self.control.editor_log.write_text(old_error, encoding='utf-8')
+        with patch.object(self.control, 'probe_pipeline', side_effect=lambda root, editor, result:
+                          result.update(state='ready', ready=True)):
+            self.assertNotIn('diagnostic', self.control.editor_state('approved'))
+        self.control.stop('approved')
+        self.control.start('approved')
+        self.assertEqual(self.control.editor_state('approved')['diagnostic']['code'], 'pipeline_unreachable')
+        self.assertEqual(self.control.editor_log.with_name('editor.previous.log').read_text(encoding='utf-8'), old_error)
+
     def test_dialog_gate_does_not_submit_or_retry_an_edit(self):
         with patch.object(self.control,'editor_state',return_value={'state':'blocked_by_dialog'}),patch.object(self.control,'_send') as send:
             with self.assertRaisesRegex(ValueError,'not submitted'):

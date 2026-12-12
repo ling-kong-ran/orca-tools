@@ -1,144 +1,483 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GPU Workflows</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#17243a;font:15px system-ui,sans-serif}main{max-width:1000px;margin:44px auto;padding:0 24px}h1{font-size:30px;margin:0 0 8px}p{color:#63728a;line-height:1.6}section{background:white;border:1px solid #dfe5ee;border-radius:16px;padding:24px;margin:22px 0}label{display:block;font-weight:600;margin:16px 0 7px}input:not([type=checkbox]),textarea{font:inherit;padding:10px 12px;border:1px solid #ccd6e4;border-radius:8px;width:100%}input[type=checkbox]{accent-color:#2463df}button{font:inherit;font-weight:600;background:#2463df;color:white;border:0;border-radius:9px;padding:12px 18px;cursor:pointer;margin-top:18px}button:disabled{opacity:.5;cursor:default}table{width:100%;border-collapse:collapse;margin-top:14px}td,th{text-align:left;padding:10px 8px;border-bottom:1px solid #e7ebf1}td input{max-width:190px}small{color:#66768b}.notice{padding:12px;background:#edf3ff;border-radius:8px}.error{color:#b72727;white-space:pre-wrap}.ok{color:#146d47}.row{display:grid;grid-template-columns:1fr 1fr;gap:18px}.hidden{display:none}code{font-size:13px}#parameters{max-height:400px;overflow:auto}#catalog>div{padding:12px 0;border-bottom:1px solid #e7ebf1}#message{min-height:24px;margin-top:16px}@media(max-width:650px){.row{grid-template-columns:1fr}main{margin:24px auto;padding:0 12px}section{padding:18px}}
-.projects-heading,.project-heading,.project-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.projects-heading h2,.project-heading h3{margin:0}
-#project-list{display:grid;gap:10px;margin:16px 0}.project-item{border:1px solid #dcd9e6;border-left:3px solid #8774b2;background:#fff;border-radius:10px;padding:16px}.project-item[data-off=true]{border-left-color:#a6a5ae}.project-item code{display:block;color:#514b61;overflow-wrap:anywhere;margin:6px 0}.project-heading span{font-size:12px;color:#605675}.project-actions{justify-content:flex-start;margin-top:8px}.project-actions button{margin:0;padding:6px 12px}.project-info{line-height:1.6;color:#524a60}#project-form{padding:16px;background:#f8f7fb;border:1px solid #dcd9e6;border-radius:10px;margin:12px 0}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:8px 16px}.full-field{grid-column:1/-1}.form-grid label{margin:0}.form-grid input,.form-grid select{display:block;margin-top:5px;width:100%}#native-message:not(:empty){padding:10px;margin:8px 0;background:#f5f4fa}#projects-panel [hidden]{display:none!important}
+<title>GPU &amp; Native Projects</title><style>
+:root{
+  --bg:#f4f6f9;--surface:#ffffff;--surface-subtle:#f8fafc;--surface-hover:#f1f5f9;
+  --border:#e2e8f0;--border-subtle:#eef2f6;--text:#0f172a;--text-secondary:#475569;--text-muted:#64748b;
+  --accent:#2563eb;--accent-hover:#1d4ed8;--accent-soft:#eff6ff;--accent-border:#bfdbfe;
+  --ok:#059669;--ok-bg:#ecfdf5;--ok-border:#a7f3d0;--warn:#d97706;--warn-bg:#fffbeb;--warn-border:#fde68a;
+  --danger:#e11d48;--danger-bg:#fff1f2;--danger-border:#fecdd3;
+  --font:'Inter','Segoe UI Variable','Segoe UI',system-ui,-apple-system,sans-serif;
+  --mono:'Cascadia Code','JetBrains Mono',Consolas,ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+main{max-width:1140px;margin:32px auto;padding:0 24px 56px}
+h1{font-size:24px;font-weight:700;letter-spacing:-.025em;margin:0 0 6px;color:var(--text)}
+h2{font-size:16px;font-weight:650;letter-spacing:-.015em;margin:0;color:var(--text)}
+h3{font-size:14px;font-weight:650;margin:0;color:var(--text)}
+p{color:var(--text-secondary);line-height:1.55;margin:6px 0}
+[hidden]{display:none!important}
+.hidden{display:none!important}
+code,pre{font-family:var(--mono);font-size:12px}
+pre{background:#0f172a;color:#e2e8f0;padding:12px 14px;border-radius:8px;overflow:auto;margin:10px 0 0;font-size:12px;line-height:1.6}
+
+/* Buttons & Inputs */
+button{
+  font:inherit;font-size:13px;font-weight:500;background:var(--surface);color:var(--text);
+  border:1px solid var(--border);border-radius:8px;padding:7px 13px;cursor:pointer;
+  box-shadow:0 1px 2px rgba(15,23,42,.04);transition:background .14s,border-color .14s,color .14s;
+  white-space:nowrap;
+}
+button:hover{background:var(--surface-hover);border-color:#cbd5e1}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary,#project-save,#approve{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover,#project-save:hover,#approve:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+button.danger{color:var(--danger);border-color:var(--danger-border);background:var(--danger-bg);box-shadow:none}
+button.danger:hover{background:#ffe4e6;border-color:#fda4af}
+button.subtle{background:var(--surface-subtle);color:var(--text-secondary);box-shadow:none}
+button.subtle:hover{background:var(--surface-hover);color:var(--text)}
+button:disabled{opacity:.5;cursor:not-allowed}
+input:not([type=checkbox]),select,textarea{
+  font:inherit;font-size:13.5px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;
+  width:100%;background:var(--surface);color:var(--text);outline:none;transition:border-color .14s,box-shadow .14s;
+}
+select{height:38px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.file-drop{
+  display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;
+  border:1px dashed #cbd5e1;background:var(--surface-subtle);cursor:pointer;
+  transition:border-color .14s,background .14s;margin-top:6px;
+}
+.file-drop:hover{border-color:var(--accent);background:var(--accent-soft)}
+.file-drop input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.file-btn{
+  display:inline-flex;align-items:center;padding:6px 12px;border-radius:7px;
+  background:var(--surface);border:1px solid var(--border);font-size:12.5px;font-weight:600;color:var(--text);
+  box-shadow:0 1px 2px rgba(15,23,42,.04);flex:none;
+}
+.file-name{font-family:var(--mono);font-size:12px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+input:not([type=checkbox]):focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;cursor:pointer}
+label{display:block;font-size:12.5px;font-weight:500;color:var(--text-secondary);margin:10px 0 5px}
+
+/* Sections & Toolbars */
+section{margin:0 0 22px}
+.toolbar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:12px 16px;margin-bottom:16px;box-shadow:0 1px 2px rgba(15,23,42,.04);
+}
+.toolbar-left,.toolbar-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.search-input{width:240px!important;padding:7px 11px!important;font-size:13px!important}
+.segmented{display:inline-flex;padding:3px;border-radius:9px;background:var(--surface-hover);border:1px solid var(--border)}
+.segmented button{border:0;background:transparent;box-shadow:none;padding:5px 11px;border-radius:6px;font-size:12px;font-weight:500;color:var(--text-secondary)}
+.segmented button[aria-pressed=true]{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.08)}
+
+/* Capacity Strip */
+#capacity-form{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:12px 16px;margin-bottom:16px;box-shadow:0 1px 2px rgba(15,23,42,.04);
+}
+.cap-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cap-title{font-size:13px;font-weight:650;color:var(--text)}
+.cap-pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--accent-soft);border:1px solid var(--accent-border);color:var(--accent);font-variant-numeric:tabular-nums}
+.cap-right{display:flex;align-items:center;gap:8px}
+.cap-right label{margin:0;font-size:12px}
+#render-maximum{width:70px;padding:6px 10px;text-align:center;font-variant-numeric:tabular-nums}
+
+/* Feedback Banner */
+#message:empty,#native-message:empty{display:none}
+#message,#native-message{
+  padding:10px 14px;border-radius:10px;margin:0 0 16px;font-size:13px;font-weight:500;
+  border:1px solid var(--accent-border);background:var(--accent-soft);color:#1e40af;
+}
+#message.ok,#native-message.ok{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok)}
+#message.error,#native-message.error{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger);white-space:pre-wrap}
+
+/* Project Form Card */
+#project-form{
+  background:var(--surface);border:1px solid var(--accent-border);border-radius:14px;
+  padding:20px 22px;margin:0 0 18px;box-shadow:0 4px 16px rgba(37,99,235,.08);
+}
+.form-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--border-subtle)}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px 16px}
+.full-field{grid-column:1/-1}
+.form-grid label{margin:0}
+.form-grid input,.form-grid select{display:block;margin-top:5px}
+.checks-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:16px 0;padding:14px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)}
+.check-row{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--text);cursor:pointer}
+.form-actions{display:flex;gap:10px;justify-content:flex-end;padding-top:12px;border-top:1px solid var(--border-subtle)}
+
+/* Project Cards Grid */
+#project-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:20px}
+.project-item{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:18px 20px;box-shadow:0 1px 2px rgba(15,23,42,.04);
+  display:flex;flex-direction:column;gap:12px;transition:border-color .15s,box-shadow .15s;
+}
+.project-item:hover{border-color:#cbd5e1;box-shadow:0 4px 14px rgba(15,23,42,.05)}
+.project-item[data-off=true]{opacity:.72;background:var(--surface-subtle)}
+.project-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.project-heading h3{font-size:15.5px;font-weight:650;margin:0}
+.badge-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chip{
+  font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;
+  background:var(--surface-hover);border:1px solid var(--border);color:var(--text-secondary);white-space:nowrap;
+}
+.chip.accent{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent)}
+.chip.ok{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn)}
+.chip.live{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok);display:inline-flex;align-items:center;gap:5px}
+.chip.live::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.path-row{display:flex;align-items:center;gap:8px;min-width:0}
+.path-code{
+  flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  padding:5px 9px;border-radius:7px;background:var(--surface-subtle);border:1px solid var(--border-subtle);
+  color:var(--text-secondary);
+}
+.copy-btn{padding:4px 9px;font-size:11.5px;color:var(--text-secondary);background:var(--surface);box-shadow:none}
+.meta-tags{display:flex;gap:6px;flex-wrap:wrap}
+.project-actions{display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border-subtle);margin-top:auto}
+.project-actions button{padding:5px 10px;font-size:12px}
+
+/* Sub-panels (Engines & Tasks) */
+.sub-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;align-items:start}
+.card-panel{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04);
+}
+.card-panel-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 18px;border-bottom:1px solid var(--border-subtle);
+}
+.card-panel-head h3{font-size:14px;font-weight:650;margin:0}
+.card-panel-body{padding:14px 18px}
+#native-state{display:grid;gap:8px}
+.engine-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);
+}
+.engine-name{font-size:13px;font-weight:650;color:var(--text)}
+.engine-badges{display:flex;gap:6px;flex-wrap:wrap}
+#native-jobs{display:grid;gap:10px;max-height:360px;overflow:auto}
+.job-row{
+  padding:11px 13px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);
+}
+.job-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.job-title{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--text)}
+.job-meta{font-size:12px;color:var(--text-muted);margin-top:4px}
+.job-bar{height:5px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-top:8px}
+.job-bar>span{display:block;height:100%;background:var(--accent);border-radius:999px}
+.job-row details{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--border-subtle)}
+.job-row summary{font-size:12px;font-weight:600;color:var(--accent);cursor:pointer}
+.job-row button{margin-top:8px;padding:5px 10px;font-size:12px}
+
+/* Workflows View */
+#catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.wf-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:18px 20px;box-shadow:0 1px 2px rgba(15,23,42,.04);
+  display:flex;flex-direction:column;gap:10px;min-width:0;transition:border-color .15s,box-shadow .15s;
+}
+.wf-card:hover{border-color:#cbd5e1;box-shadow:0 4px 14px rgba(15,23,42,.05)}
+.wf-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.wf-head strong{font-size:15px;font-weight:650;color:var(--text);line-height:1.35}
+.wf-id{font-family:var(--mono);font-size:11.5px;color:var(--text-muted);margin-top:2px}
+.wf-params{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.param-tag{
+  font-family:var(--mono);font-size:11.5px;padding:3px 8px;border-radius:6px;
+  background:var(--surface-subtle);border:1px solid var(--border-subtle);color:var(--text-secondary);
+}
+.param-tag b{color:var(--text);font-weight:600}
+.wf-err{font-size:12px;color:var(--danger);background:var(--danger-bg);border:1px solid var(--danger-border);padding:8px 10px;border-radius:8px}
+.wf-req{font-size:12px;color:#92400e;background:var(--warn-bg);border:1px solid var(--warn-border);padding:6px 10px;border-radius:8px}
+
+/* Import Drawer Card */
+#import-drawer{
+  background:var(--surface);border:1px solid var(--accent-border);border-radius:14px;
+  padding:20px 22px;margin-bottom:18px;box-shadow:0 4px 16px rgba(37,99,235,.08);
+}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.notice{padding:11px 14px;background:var(--accent-soft);border:1px solid var(--accent-border);color:#1e40af;border-radius:8px;font-size:12.5px;margin:12px 0}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px}
+th{background:var(--surface-subtle);color:var(--text-secondary);font-weight:600}
+td,th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border-subtle)}
+td input{max-width:200px}
+#parameters{max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:10px}
+.empty{padding:36px 20px;border:1px dashed #cbd5e1;background:var(--surface-subtle);border-radius:12px;color:var(--text-muted);text-align:center;grid-column:1/-1;font-size:13px}
+small{color:var(--text-muted);font-size:12px}
+
+@media(max-width:900px){#project-list,#catalog,.sub-grid{grid-template-columns:1fr}.checks-grid,.row{grid-template-columns:1fr}}
+@media(max-width:600px){main{margin:18px auto;padding:0 14px}.search-input{width:100%!important}}
 </style><main>
-<h1>GPU Workflows</h1><p>Your saved ComfyUI workflows are available to Claude automatically.</p>
+<h1>GPU &amp; Native Projects</h1><p>Manage approved local rendering projects, engines and ComfyUI workflows.</p>
+
 <section id="projects-panel">
-<header class="projects-heading"><h2>项目管理</h2><div><button id="native-refresh">刷新</button> <button class="primary" id="project-new">登记项目</button></div></header>
-<div id="native-message" role="status"></div>
-<form id="capacity-form" hidden>
-<label for="render-maximum">渲染并发上限</label>
-<div class="project-actions"><input id="render-maximum" type="number" min="1" max="32" step="1" placeholder="Auto" style="width:6em"><button>保存上限</button><span id="render-usage" role="status"></span></div>
-</form>
-<form id="project-form" hidden>
-<h3 id="form-title">登记项目</h3>
-<div class="form-grid"><label>项目 ID<input id="project-id" required pattern="[a-z0-9][a-z0-9_-]{0,63}" placeholder="my-game"></label>
-<label>显示名称<input id="project-name" required></label>
-<label class="full-field">本机仓库目录<input id="project-root" required placeholder="D:\Projects\my-game"></label>
-<label>Unity 子目录（根目录留空）<input id="unity-subdir"></label><label>Godot 子目录<input id="godot-subdir" value="client" required></label>
-<label>Git 远程<input id="git-remote" value="origin"></label><label>目标分支<input id="git-branch" value="main"></label>
-<label>同步策略<select id="project-policy"><option value="remote_wins">以远程为准</option><option value="local_review">本地审核</option></select></label></div>
-<label><input id="project-enabled" type="checkbox" checked> 启用项目</label>
-<label><input id="git-enabled" type="checkbox" checked> 启用 Git 同步</label>
-<label><input id="git-auto" type="checkbox" checked> 渲染前拉取（拉取会覆盖本地受跟踪改动）</label>
-<label><input id="project-scripts" type="checkbox"> 允许可信项目脚本使用本机用户权限</label>
-<button id="project-save" type="submit">保存项目</button> <button id="project-cancel" type="button">取消</button>
-</form>
-<label for="project-search">查找项目</label><input type="search" id="project-search" placeholder="按名称、项目 ID、分支或引擎搜索">
-<div id="project-list"></div>
-<details><summary>引擎状态与网络设置</summary><div id="native-state"></div><button id="native-setup">配置网络隔离</button></details>
-<h3>本机任务</h3><div id="native-jobs"></div></section>
-<section><h2>Workflow library</h2><p>Save a workflow in ComfyUI to add it here. Changes are read from the original file. Models and output locations stay fixed.</p><button id="refresh">Refresh workflows</button><div id="catalog">Loading…</div></section>
-<section><details><summary>Advanced: import an API workflow</summary><p>Use this option for a separate API graph or a workflow with custom frontend widgets that cannot be converted automatically.</p>
-<label for="file">API workflow JSON</label><input id="file" type="file" accept=".json,application/json">
-<div id="editor" class="hidden"><div class="row"><div><label for="id">Workflow id</label><input id="id" pattern="[a-z0-9][a-z0-9_-]{0,63}"></div><div><label for="name">Display name</label><input id="name"></div></div>
-<label for="description">Description</label><textarea id="description" rows="2"></textarea>
-<p class="notice">The selected graph will execute on this computer. Only checked inputs can be changed remotely. Keep file paths and output destinations fixed unless you explicitly need them exposed.</p>
-<h3>Editable inputs</h3><div id="parameters"></div>
-<label><input id="replace" type="checkbox"> Replace an existing workflow with this id</label>
-<button id="approve">Approve and import</button></div></details><div id="message" role="status"></div></section>
-<p><small>This management page is available only on this computer. Standard status responses omit hardware details and public addresses. Enabled project scripts have local user privileges.</small></p>
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <input type="search" id="project-search" class="search-input" placeholder="Filter by name, ID, branch or engine…">
+      <div class="segmented" role="group" aria-label="Filter projects">
+        <button type="button" data-proj-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-proj-filter="godot" aria-pressed="false">Godot</button>
+        <button type="button" data-proj-filter="unity" aria-pressed="false">Unity</button>
+        <button type="button" data-proj-filter="running" aria-pressed="false">Active</button>
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <button id="native-refresh" type="button">↻ Refresh</button>
+      <button class="primary" id="project-new" type="button">+ Register project</button>
+    </div>
+  </div>
+
+  <div id="native-message" role="status"></div>
+
+  <form id="capacity-form" hidden>
+    <div class="cap-left">
+      <span class="cap-title">Render Concurrency Budget</span>
+      <span id="render-usage" class="cap-pill" role="status"></span>
+    </div>
+    <div class="cap-right">
+      <label for="render-maximum">Max slots</label>
+      <input id="render-maximum" type="number" min="1" max="32" step="1" placeholder="Auto">
+      <button type="submit">Save limit</button>
+    </div>
+  </form>
+
+  <form id="project-form" hidden>
+    <div class="form-head"><h3 id="form-title">Register project</h3><button id="project-cancel" class="subtle" type="button">Close</button></div>
+    <div class="form-grid">
+      <label>Project ID<input id="project-id" required pattern="[a-z0-9][a-z0-9_-]{0,63}" placeholder="my-game"></label>
+      <label>Display name<input id="project-name" required placeholder="My Game"></label>
+      <label class="full-field">Local repository folder<input id="project-root" required placeholder="D:\Projects\my-game"></label>
+      <label>Unity subfolder (blank if root)<input id="unity-subdir" placeholder=""></label>
+      <label>Godot subfolder<input id="godot-subdir" value="client" required></label>
+      <label>Git remote<input id="git-remote" value="origin"></label>
+      <label>Target branch<input id="git-branch" value="main"></label>
+      <label>Sync policy<select id="project-policy"><option value="remote_wins">Remote wins</option><option value="local_review">Local review</option></select></label>
+    </div>
+    <div class="checks-grid">
+      <label class="check-row"><input id="project-enabled" type="checkbox" checked> Enable project</label>
+      <label class="check-row"><input id="git-enabled" type="checkbox" checked> Enable Git sync</label>
+      <label class="check-row"><input id="git-auto" type="checkbox" checked> Auto-pull before render (resets tracked local edits)</label>
+      <label class="check-row"><input id="project-scripts" type="checkbox"> Allow trusted project scripts (local user privileges)</label>
+    </div>
+    <div class="form-actions"><button id="project-save" type="submit">Save project</button></div>
+  </form>
+
+  <div id="project-list"></div>
+
+  <div class="sub-grid">
+    <div class="card-panel">
+      <div class="card-panel-head"><h3>Engine Health &amp; Isolation</h3><button id="native-setup" class="subtle" type="button">Configure firewall</button></div>
+      <div class="card-panel-body"><div id="native-state"></div></div>
+    </div>
+    <div class="card-panel">
+      <div class="card-panel-head"><h3>Recent Native Tasks</h3><span id="job-count" class="chip">0</span></div>
+      <div class="card-panel-body"><div id="native-jobs"></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="workflows-panel">
+  <h2>Workflow library</h2>
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <input type="search" id="wf-search" class="search-input" placeholder="Search workflows or parameters…">
+      <div class="segmented" role="group" aria-label="Filter workflows">
+        <button type="button" data-wf-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-wf-filter="ready" aria-pressed="false">Ready</button>
+        <button type="button" data-wf-filter="unavailable" aria-pressed="false">Unavailable</button>
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <button id="refresh" type="button">↻ Refresh</button>
+      <button id="import-toggle" class="primary" type="button">+ Import API workflow</button>
+    </div>
+  </div>
+
+  <div id="message" role="status"></div>
+
+  <div id="import-drawer" hidden>
+    <div class="form-head"><h3>Import ComfyUI API Workflow</h3><button id="import-close" class="subtle" type="button">Close</button></div>
+    <p style="margin-top:0;font-size:13px">Use this for standalone API-format graphs or workflows with custom frontend widgets. Models and output paths remain fixed.</p>
+    <label for="file">API workflow JSON</label>
+    <label class="file-drop"><input id="file" type="file" accept=".json,application/json"><span class="file-btn">Choose JSON file</span><span id="file-label" class="file-name">No file selected</span></label>
+    <div id="editor" class="hidden">
+      <div class="row"><div><label for="id">Workflow ID</label><input id="id" pattern="[a-z0-9][a-z0-9_-]{0,63}"></div><div><label for="name">Display name</label><input id="name"></div></div>
+      <label for="description">Description</label><textarea id="description" rows="2"></textarea>
+      <p class="notice">Only checked parameters can be modified remotely by Claude. Keep file paths and output destinations fixed unless explicitly required.</p>
+      <h3 style="margin:14px 0 8px">Editable inputs</h3><div id="parameters"></div>
+      <label class="check-row" style="margin:14px 0"><input id="replace" type="checkbox"> Replace existing workflow with the same ID</label>
+      <div class="form-actions"><button id="approve" type="button">Approve &amp; import</button></div>
+    </div>
+  </div>
+
+  <div id="catalog">Loading…</div>
+</section>
+
+<p><small>This management console runs locally on this computer only. Status responses omit hardware details and public addresses.</small></p>
 </main><script nonce="__TOKEN__">
-const token='__TOKEN__';let graph,fields=[],nativeRefreshTimer;
+const token='__TOKEN__';let graph,fields=[],nativeRefreshTimer,projects=[],workflows=[],projFilter='all',wfFilter='all';
 const $=id=>document.getElementById(id);
 function message(value,error=false){$('message').textContent=value;$('message').className=error?'error':'ok';}
 async function api(route,body){const response=await fetch(route,{method:body?'POST':'GET',headers:{'X-Admin-Token':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const data=await response.json();if(!response.ok)throw Error(data.error||'Request failed');return data;}
 function nativeMessage(text,error=false){$('native-message').textContent=text;$('native-message').className=error?'error':'ok';}
-function el(tag,text){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;}
-async function nativeState(){clearTimeout(nativeRefreshTimer);const data=await api('/api/native');const state=$('native-state');state.replaceChildren();
- if(data.privacy_setup?.status==='checking'||data.privacy_setup?.status==='awaiting_permission'){state.append(el('p',data.privacy_setup.status==='checking'?'Checking network privacy automatically…':'Windows network privacy setup is running. Approve the administrator prompt if shown.'));nativeRefreshTimer=setTimeout(()=>nativeState().catch(e=>nativeMessage(e.message,true)),2500);}
- if(data.privacy_setup?.status==='failed')state.append(el('p',data.privacy_setup.message));
- for(const engine of data.engines){const line=el('p',engine.engine[0].toUpperCase()+engine.engine.slice(1)+' · '+(engine.installed?'Installed':'Not installed')+' · '+(engine.network_isolated?'Network privacy ready':'Network privacy setup required')+(['blender','vroid','unity'].includes(engine.engine)?' · '+(engine.connected?'Connected':'Starts on first operation'):''));state.append(line);}
- const capacity=data.render_capacity;
- if(capacity){
-  $('capacity-form').hidden=false;
-  const field=$('render-maximum');
-  if(field.value===field.defaultValue){field.value=capacity.maximum ?? '';}
-  field.defaultValue=capacity.maximum ?? '';
-  $('render-usage').textContent='已占用 '+capacity.in_use+' · 当前可用总上限 '+capacity.effective;
- }
- projects=data.projects;renderProjects();
- const jobs=$('native-jobs');jobs.replaceChildren();if(!data.jobs.length)jobs.textContent='No native tasks yet.';for(const job of data.jobs){const card=el('div');card.append(el('p',job.engine+' · '+job.operation+' · '+job.status+(job.progress?' · '+job.progress.completed+'/'+job.progress.total:'')+(job.error?' · '+job.error:'')));if(job.result){const details=el('details'),summary=el('summary','View result'),pre=el('pre',JSON.stringify(job.result,null,2));pre.style.whiteSpace='pre-wrap';details.append(summary,pre);card.append(details);}if(job.engine==='blender'&&['queued','running'].includes(job.status)){const cancel=el('button','Cancel Blender task');cancel.onclick=async()=>{if(job.status==='running'&&!confirm('Stop managed Blender? Unsaved scene changes will be lost.'))return;try{await api('/api/native/blender-cancel',{ident:job.id});await nativeState();}catch(e){nativeMessage(e.message,true);}};card.append(cancel);}jobs.append(card);}if(data.jobs.some(job=>['queued','running'].includes(job.status))){clearTimeout(nativeRefreshTimer);nativeRefreshTimer=setTimeout(()=>nativeState().catch(e=>nativeMessage(e.message,true)),2500);}
+function el(tag,text,cls){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;}
+
+async function nativeState(){
+  clearTimeout(nativeRefreshTimer);
+  const data=await api('/api/native');
+  const state=$('native-state');state.replaceChildren();
+  if(data.privacy_setup?.status==='checking'||data.privacy_setup?.status==='awaiting_permission'){
+    state.append(el('p',data.privacy_setup.status==='checking'?'Checking Windows firewall isolation automatically…':'Windows network privacy setup is running. Approve the administrator prompt if shown.'));
+    nativeRefreshTimer=setTimeout(()=>nativeState().catch(e=>nativeMessage(e.message,true)),2500);
+  }
+  if(data.privacy_setup?.status==='failed')state.append(el('p',data.privacy_setup.message,'wf-err'));
+  for(const engine of data.engines){
+    const row=el('div',undefined,'engine-row'),badges=el('div',undefined,'engine-badges');
+    row.append(el('span',engine.engine[0].toUpperCase()+engine.engine.slice(1),'engine-name'));
+    badges.append(el('span',engine.installed?'Installed':'Not installed','chip'+(engine.installed?' ok':'')));
+    badges.append(el('span',engine.network_isolated?'Isolated':'Needs firewall','chip'+(engine.network_isolated?' accent':' warn')));
+    if(['blender','vroid','unity','tripo'].includes(engine.engine)){
+      badges.append(el('span',engine.connected?'Connected':'On demand','chip'+(engine.connected?' live':'')));
+    }
+    row.append(badges);state.append(row);
+  }
+  const capacity=data.render_capacity;
+  if(capacity){
+    $('capacity-form').hidden=false;
+    const field=$('render-maximum');
+    if(field.value===field.defaultValue){field.value=capacity.maximum ?? '';}
+    field.defaultValue=capacity.maximum ?? '';
+    $('render-usage').textContent='In use: '+capacity.in_use+' / '+capacity.effective+' slots';
+  }
+  projects=data.projects||[];renderProjects();
+  const jobs=$('native-jobs');jobs.replaceChildren();
+  $('job-count').textContent=String((data.jobs||[]).length);
+  if(!data.jobs?.length){jobs.append(el('div','No native tasks recorded yet.','empty'));}
+  for(const job of data.jobs||[]){
+    const card=el('div',undefined,'job-row'),top=el('div',undefined,'job-top');
+    top.append(el('span',job.engine+' · '+job.operation,'job-title'));
+    const cls=job.status==='succeeded'?'ok':['running','queued'].includes(job.status)?'warn':'';
+    top.append(el('span',job.status,'chip'+(cls?' '+cls:'')));
+    card.append(top);
+    const meta=[job.project_id||'workspace',job.progress?job.progress.completed+'/'+job.progress.total+' steps':'',job.error||''].filter(Boolean).join(' · ');
+    if(meta)card.append(el('div',meta,'job-meta'));
+    if(job.progress&&job.progress.total){
+      const bar=el('div',undefined,'job-bar'),fill=el('span');
+      fill.style.width=Math.min(100,Math.round(job.progress.completed/job.progress.total*100))+'%';
+      bar.append(fill);card.append(bar);
+    }
+    if(job.result){
+      const details=el('details'),summary=el('summary','Inspect result JSON'),pre=el('pre',JSON.stringify(job.result,null,2));
+      pre.style.whiteSpace='pre-wrap';details.append(summary,pre);card.append(details);
+    }
+    if(job.engine==='blender'&&['queued','running'].includes(job.status)){
+      const cancel=el('button','Cancel Blender task','danger');cancel.type='button';
+      cancel.onclick=async()=>{if(job.status==='running'&&!confirm('Stop managed Blender? Unsaved scene changes will be lost.'))return;try{await api('/api/native/blender-cancel',{ident:job.id});await nativeState();}catch(e){nativeMessage(e.message,true);}};
+      card.append(cancel);
+    }
+    jobs.append(card);
+  }
+  if((data.jobs||[]).some(job=>['queued','running'].includes(job.status))){
+    clearTimeout(nativeRefreshTimer);
+    nativeRefreshTimer=setTimeout(()=>nativeState().catch(e=>nativeMessage(e.message,true)),2500);
+  }
 }
+
 $('native-refresh').onclick=()=>nativeState().catch(e=>nativeMessage(e.message,true));
 $('native-setup').onclick=async()=>{try{const result=await api('/api/native/setup',{});nativeMessage(result.message);}catch(e){nativeMessage(e.message,true);}};
 $('capacity-form').onsubmit=async event=>{
- event.preventDefault();
- try{await api('/api/native/render-capacity',{maximum:$('render-maximum').valueAsNumber});await nativeState();nativeMessage('已保存并发上限');}
- catch(error){nativeMessage(error.message,true);}
+  event.preventDefault();
+  try{await api('/api/native/render-capacity',{maximum:$('render-maximum').valueAsNumber});await nativeState();nativeMessage('Concurrency limit saved.');}
+  catch(error){nativeMessage(error.message,true);}
 };
-let projects=[];
+
 const form=$('project-form');
 const formFields={'project-id':'id','project-name':'name','project-root':'root','unity-subdir':'unity_subdir','godot-subdir':'godot_subdir','project-policy':'sync_policy'};
 function editProject(project){
- form.reset();
- $('project-id').readOnly=!!project;
- if(project){
-  for(const [id,key] of Object.entries(formFields))$(id).value=project[key]??'';
-  $('project-enabled').checked=project.enabled;
-  $('project-scripts').checked=project.allow_scripts;
-  $('git-enabled').checked=!!project.git?.enabled;
-  $('git-auto').checked=!!project.git?.auto_pull_before_render;
-  $('git-remote').value=project.git?.remote||'origin';
-  $('git-branch').value=project.git?.branch||'main';
- }
- $('form-title').textContent=project?'编辑 '+project.name:'登记项目';
- form.hidden=false;
- $(project?'project-name':'project-id').focus();
+  form.reset();
+  $('project-id').readOnly=!!project;
+  if(project){
+    for(const [id,key] of Object.entries(formFields))$(id).value=project[key]??'';
+    $('project-enabled').checked=project.enabled;
+    $('project-scripts').checked=project.allow_scripts;
+    $('git-enabled').checked=!!project.git?.enabled;
+    $('git-auto').checked=!!project.git?.auto_pull_before_render;
+    $('git-remote').value=project.git?.remote||'origin';
+    $('git-branch').value=project.git?.branch||'main';
+  }
+  $('form-title').textContent=project?'Edit '+project.name:'Register project';
+  form.hidden=false;
+  $(project?'project-name':'project-id').focus();
 }
 $('project-new').onclick=()=>editProject(null);
 $('project-cancel').onclick=()=>{form.hidden=true;};
 $('project-search').oninput=renderProjects;
+for(const btn of document.querySelectorAll('[data-proj-filter]')){
+  btn.onclick=()=>{projFilter=btn.dataset.projFilter;for(const b of document.querySelectorAll('[data-proj-filter]'))b.setAttribute('aria-pressed',String(b===btn));renderProjects();};
+}
+
 function renderProjects(){
- const list=$('project-list'), query=$('project-search').value.trim().toLowerCase();
- list.replaceChildren();
- for(const project of projects){
-  const types=project.project_types||[], git=project.git||{};
-  if(![project.name,project.id,project.root,git.branch,...types].join(' ').toLowerCase().includes(query))continue;
-  const card=el('article'),head=el('div'),actions=el('div');
-  card.className='project-item';card.dataset.off=String(!project.enabled);
-  head.className='project-heading';actions.className='project-actions';
-  head.append(el('h3',project.name),el('span',[...types.map(t=>t==='unity'?'Unity':'Godot'),project.enabled?'已启用':'已停用'].join(' · ')));
-  const info=el('div',[git.enabled?git.remote+'/'+git.branch:'Git 未启用',git.enabled?(git.auto_pull_before_render?'渲染前拉取':'手动拉取'):'',project.sync_policy==='remote_wins'?'以远程为准':'本地审核',project.allow_scripts?'允许脚本':'脚本关闭'].filter(Boolean).join(' · '));
-  info.className='project-info';
-  const edit=el('button','编辑');edit.onclick=()=>editProject(project);if(!project.scratch)actions.append(edit);
-  function action(label,run,confirmText){
-   const button=el('button',label);button.disabled=!project.enabled;
-   button.onclick=async()=>{
-    if(confirmText&&!confirm(confirmText))return;
-    button.disabled=true;
-    try{nativeMessage(await run());await nativeState();}
-    catch(e){nativeMessage(e.message,true);}
-    finally{button.disabled=!project.enabled;}
-   };
-   actions.append(button);
-  }
-  if(git.enabled){
-      const branchButton=el('button','切换分支','subtle');
+  const list=$('project-list'),query=$('project-search').value.trim().toLowerCase();
+  list.replaceChildren();
+  for(const project of projects){
+    const types=project.project_types||[],git=project.git||{};
+    if(projFilter==='godot'&&!types.includes('godot'))continue;
+    if(projFilter==='unity'&&!types.includes('unity'))continue;
+    if(projFilter==='running'&&!project.blender_running&&!project.vroid_running)continue;
+    if(query&&![project.name,project.id,project.root,git.branch,...types].join(' ').toLowerCase().includes(query))continue;
+    const card=el('article',undefined,'project-item'),head=el('div',undefined,'project-heading'),badges=el('div',undefined,'badge-row'),actions=el('div',undefined,'project-actions');
+    card.dataset.off=String(!project.enabled);
+    for(const t of types)badges.append(el('span',t==='unity'?'Unity':'Godot','chip accent'));
+    if(project.blender_running)badges.append(el('span','Blender active','chip live'));
+    if(project.vroid_running)badges.append(el('span','VRoid active','chip live'));
+    badges.append(el('span',project.enabled?'Enabled':'Disabled','chip'+(project.enabled?' ok':'')));
+    head.append(el('h3',project.name),badges);
+    const pathRow=el('div',undefined,'path-row'),code=el('code',project.id+' · '+project.root,'path-code');
+    code.title=project.root;
+    const copy=el('button','Copy path','copy-btn');copy.type='button';
+    copy.onclick=async()=>{try{await navigator.clipboard.writeText(project.root);copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy path',1400);}catch{nativeMessage('Path: '+project.root);}};
+    pathRow.append(code,copy);
+    const meta=el('div',undefined,'meta-tags');
+    meta.append(el('span',git.enabled?git.remote+'/'+git.branch:'Git disabled','chip'));
+    if(git.enabled)meta.append(el('span',git.auto_pull_before_render?'Auto-pull':'Manual pull','chip'));
+    meta.append(el('span',project.sync_policy==='remote_wins'?'Remote wins':'Local review','chip'));
+    meta.append(el('span',project.allow_scripts?'Scripts enabled':'Scripts off','chip'+(project.allow_scripts?' warn':'')));
+    function action(label,run,confirmText,cls=''){
+      const button=el('button',label,cls);button.type='button';button.disabled=!project.enabled;
+      button.onclick=async()=>{
+        if(confirmText&&!confirm(confirmText))return;
+        button.disabled=true;
+        try{nativeMessage(await run());await nativeState();}
+        catch(e){nativeMessage(e.message,true);}
+        finally{button.disabled=!project.enabled;}
+      };
+      actions.append(button);
+    }
+    if(git.enabled){
+      const branchButton=el('button','Switch branch','subtle');
       branchButton.type='button';branchButton.disabled=!project.enabled;
       branchButton.onclick=async()=>{
         branchButton.disabled=true;
         try{
           const choices=await api('/api/native/git',{project_id:project.id,operation:'branches'});
-          if(!choices.branches.length)throw Error('远端没有可用分支。');
+          if(!choices.branches.length)throw Error('The configured remote has no branches.');
           const picker=el('div',undefined,'project-actions'),select=el('select');
-          picker.className='project-actions';
-          select.setAttribute('aria-label','远端 Git 分支 · '+project.name);
-          const placeholder=el('option','选择远端分支');
+          select.setAttribute('aria-label','Remote Git branch for '+project.name);
+          const placeholder=el('option','Select a remote branch');
           placeholder.value='';placeholder.disabled=true;placeholder.selected=true;select.append(placeholder);
           for(const branch of choices.branches){
-            const option=el('option',branch===choices.branch?branch+'（当前）':branch);
+            const option=el('option',branch===choices.branch?branch+' (checked out)':branch);
             option.value=branch;select.append(option);
           }
-          const apply=el('button','切换','primary'),cancel=el('button','取消','subtle');
+          const apply=el('button','Switch','primary'),cancel=el('button','Cancel','subtle');
           apply.type=cancel.type='button';apply.disabled=true;
           select.onchange=()=>{apply.disabled=!select.value;};
           cancel.onclick=()=>{picker.remove();branchButton.disabled=false;branchButton.focus();};
           apply.onclick=async()=>{
             apply.disabled=select.disabled=cancel.disabled=true;
-            nativeMessage('正在切换 '+project.name+' 到 '+select.value+'…');
+            nativeMessage('Switching '+project.name+' to '+select.value+'…');
             try{
               const result=await api('/api/native/git',{project_id:project.id,operation:'switch_branch',branch:select.value});
               await nativeState();
@@ -155,66 +494,106 @@ function renderProjects(){
         }
       };
       actions.append(branchButton);
-   action('查看 Git 状态',async()=>{const v=await api('/api/native/git',{project_id:project.id,operation:'status'});return project.name+' · '+v.branch+' · '+(v.head||'').slice(0,8)+' · '+v.tracked_changes+' 项改动 · '+v.untracked_files+' 个未跟踪文件';});
-   action('拉取最新',async()=>{await api('/api/native/git',{project_id:project.id,operation:'pull'});return project.name+' 的拉取任务已加入队列';},'拉取 '+project.name+' 的 '+git.branch+' 分支将覆盖本地受跟踪改动。继续？');
+      action('Pull latest',async()=>{await api('/api/native/git',{project_id:project.id,operation:'pull'});return 'Queued Git pull for '+project.name;},'Pulling '+git.branch+' for '+project.name+' will reset tracked local edits. Continue?','primary');
+      action('Git status',async()=>{const v=await api('/api/native/git',{project_id:project.id,operation:'status'});return project.name+' · '+v.branch+' · '+(v.head||'').slice(0,8)+' · '+v.tracked_changes+' modified · '+v.untracked_files+' untracked';});
+    }
+    if(types.includes('unity')){
+      action('Start Unity',async()=>{await api('/api/native/unity-start',{project_id:project.id});return 'Requested Unity startup for '+project.name;});
+      action('Stop Unity',async()=>{await api('/api/native/unity-stop',{project_id:project.id});return 'Stopped Unity for '+project.name;},'Stop Unity for '+project.name+'? Unsaved scene edits may be lost.','danger');
+    }
+    if(project.blender_running){
+      action('Stop Blender',async()=>{await api('/api/native/stop-blender',{project_id:project.id});return 'Stopped Blender for '+project.name;},'Stop Blender for '+project.name+'? Unsaved changes may be lost.','danger');
+    }
+    if(project.vroid_running){
+      action('Stop VRoid',async()=>{await api('/api/native/stop-vroid',{project_id:project.id});return 'Stopped VRoid for '+project.name;},'Stop VRoid for '+project.name+'? Unsaved changes may be lost.','danger');
+    }
+    if(!project.scratch){const edit=el('button','Edit','subtle');edit.type='button';edit.onclick=()=>editProject(project);actions.append(edit);}
+    card.append(head,pathRow,meta,actions);list.append(card);
   }
-  if(project.vroid_running){
-   action('停止 VRoid',async()=>{await api('/api/native/stop-vroid',{project_id:project.id});return project.name+' 的 VRoid 已停止';},'停止 '+project.name+' 的 VRoid？未保存的编辑可能丢失。');
-  }
-  if(project.blender_running){
-   action('停止 Blender',async()=>{await api('/api/native/stop-blender',{project_id:project.id});return project.name+' 的 Blender 已停止';},'停止 '+project.name+' 的 Blender？未保存的编辑可能丢失。');
-  }
-  if(types.includes('unity')){
-   action('打开 Unity',async()=>{await api('/api/native/unity-start',{project_id:project.id});return project.name+' 已请求启动 Unity';});
-   action('停止 Unity',async()=>{await api('/api/native/unity-stop',{project_id:project.id});return project.name+' 的 Unity 已停止';},'停止 '+project.name+' 的 Unity？未保存的编辑可能丢失。');
-  }
-  card.append(head,el('code',project.id+' · '+project.root),info,actions);list.append(card);
- }
- if(!list.childElementCount)list.append(el('p',query?'没有匹配的项目。':'还没有登记项目。'));
+  if(!list.childElementCount)list.append(el('div',query||projFilter!=='all'?'No projects match the current filter.':'No projects registered yet. Click "+ Register project" to add one.','empty'));
 }
+
 form.onsubmit=async(event)=>{
- event.preventDefault();
- const value={};
- for(const [id,key] of Object.entries(formFields))value[key]=$(id).value.trim();
- if(!$('project-id').readOnly&&projects.some(p=>p.id===value.id)){nativeMessage('项目 ID 已存在，请从列表点击编辑。',true);return;}
- $('project-save').disabled=true;
- try{
-  await api('/api/native/project',{...value,enabled:$('project-enabled').checked,allow_scripts:$('project-scripts').checked,git:{enabled:$('git-enabled').checked,remote:$('git-remote').value.trim(),branch:$('git-branch').value.trim(),auto_pull_before_render:$('git-auto').checked}});
-  form.hidden=true;await nativeState();nativeMessage(value.name+' 已保存');
- }catch(e){nativeMessage(e.message,true);}
- finally{$('project-save').disabled=false;}
+  event.preventDefault();
+  const value={};
+  for(const [id,key] of Object.entries(formFields))value[key]=$(id).value.trim();
+  if(!$('project-id').readOnly&&projects.some(p=>p.id===value.id)){nativeMessage('Project ID already exists. Click Edit on the existing card instead.',true);return;}
+  $('project-save').disabled=true;
+  try{
+    await api('/api/native/project',{...value,enabled:$('project-enabled').checked,allow_scripts:$('project-scripts').checked,git:{enabled:$('git-enabled').checked,remote:$('git-remote').value.trim(),branch:$('git-branch').value.trim(),auto_pull_before_render:$('git-auto').checked}});
+    form.hidden=true;await nativeState();nativeMessage(value.name+' saved.');
+  }catch(e){nativeMessage(e.message,true);}
+  finally{$('project-save').disabled=false;}
 };
-async function catalog(){const data=await api('/api/workflows');$('catalog').replaceChildren();if(!data.workflows.length)$('catalog').textContent='No saved workflows found.';for(const w of data.workflows){const item=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('p');title.textContent=w.name||w.id;const count=Object.keys(w.parameters||{}).length;detail.textContent=(w.source==='local'?'Saved in ComfyUI':'Imported')+' · '+(w.available?'Ready':'Unavailable')+' · '+count+' editable inputs';item.append(title,detail);if(w.unavailable_reason){const error=document.createElement('p');error.className='error';error.textContent=w.unavailable_reason;item.append(error);}if(w.required_parameters?.length){const note=document.createElement('p');note.textContent='Input asset needed: '+w.required_parameters.join(', ');item.append(note);}if(count){const details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('p');summary.textContent='View inputs';list.textContent=Object.entries(w.parameters).map(([name,s])=>name+' ('+s.type+')').join(' · ');details.append(summary,list);item.append(details);}$('catalog').append(item);}}
+
+function renderWorkflows(){
+  const root=$('catalog'),query=$('wf-search').value.trim().toLowerCase();
+  root.replaceChildren();
+  const list=workflows.filter(w=>{
+    if(wfFilter==='ready'&&!w.available)return false;
+    if(wfFilter==='unavailable'&&w.available)return false;
+    if(!query)return true;
+    return [w.name,w.id,w.source,...Object.keys(w.parameters||{})].join(' ').toLowerCase().includes(query);
+  });
+  if(!list.length){root.append(el('div',workflows.length?'No workflows match your filter.':'No saved workflows found in ComfyUI.','empty'));return;}
+  for(const w of list){
+    const card=el('article',undefined,'wf-card'),head=el('div',undefined,'wf-head'),titleBox=el('div'),badges=el('div',undefined,'badge-row');
+    titleBox.append(el('strong',w.name||w.id),el('div',w.id,'wf-id'));
+    badges.append(el('span',w.source==='local'?'ComfyUI':'Imported','chip'),el('span',w.available?'Ready':'Unavailable','chip '+(w.available?'ok':'warn')));
+    head.append(titleBox,badges);card.append(head);
+    if(w.unavailable_reason)card.append(el('div',w.unavailable_reason,'wf-err'));
+    if(w.required_parameters?.length)card.append(el('div','Required input assets: '+w.required_parameters.join(', '),'wf-req'));
+    const entries=Object.entries(w.parameters||{});
+    if(entries.length){
+      const params=el('div',undefined,'wf-params');
+      for(const [name,s] of entries){
+        const tag=el('span',undefined,'param-tag'),b=el('b',name);
+        tag.append(b,document.createTextNode(' · '+s.type));
+        params.append(tag);
+      }
+      card.append(params);
+    }
+    root.append(card);
+  }
+}
+
+async function catalog(){const data=await api('/api/workflows');workflows=data.workflows||[];renderWorkflows();}
+$('wf-search').oninput=renderWorkflows;
+for(const btn of document.querySelectorAll('[data-wf-filter]')){
+  btn.onclick=()=>{wfFilter=btn.dataset.wfFilter;for(const b of document.querySelectorAll('[data-wf-filter]'))b.setAttribute('aria-pressed',String(b===btn));renderWorkflows();};
+}
+$('import-toggle').onclick=()=>{$('import-drawer').hidden=!$('import-drawer').hidden;};
+$('import-close').onclick=()=>{$('import-drawer').hidden=true;};
 $('refresh').addEventListener('click',async()=>{try{await catalog();message('Workflow library refreshed.');}catch(error){message(error.message,true);}});
 $('file').addEventListener('change',async()=>{try{
- const file=$('file').files[0];if(!file)return;if(file.size>4*1024**2)throw Error('Workflow exceeds 4 MB.');
- const data=JSON.parse(await file.text()),wrapped=data.prompt&&data.id;graph=wrapped?data.prompt:data;
- if(!graph||Array.isArray(graph)||graph.nodes||!Object.values(graph).length||!Object.values(graph).every(n=>n.class_type&&n.inputs))throw Error('This is not an API-format graph. Export it from ComfyUI using API format.');
- $('id').value=wrapped?data.id:(file.name.replace(/\.json$/i,'').toLowerCase().replace(/[^a-z0-9_-]/g,'-').replace(/^-+|-+$/g,'').slice(0,55)||'workflow-'+Date.now());
- $('name').value=data.name||file.name.replace(/\.json$/i,'');$('description').value=data.description||'';fields=[];
- const table=document.createElement('table');const head=document.createElement('tr');for(const text of ['Allow','Node / input','Parameter name']){const th=document.createElement('th');th.textContent=text;head.append(th);}table.append(head);
- for(const [node,item]of Object.entries(graph))for(const [input,value]of Object.entries(item.inputs)){
-  if(!['string','number','boolean'].includes(typeof value))continue;
-  const row=document.createElement('tr'),check=document.createElement('input'),alias=document.createElement('input'),label=document.createElement('td');check.type='checkbox';
-  const old=Object.entries(wrapped?data.parameters||{}:{}).find(([,s])=>String(s.node)===node&&s.input===input);
-  check.checked=!!old;alias.value=old?old[0]:(input.toLowerCase().replace(/[^a-z0-9_-]/g,'_')+'_'+node.replace(/[^a-z0-9_-]/g,'_')).slice(0,64);
-  label.textContent=node+' · '+(item._meta?.title||item.class_type)+' / '+input;
-  const one=document.createElement('td'),three=document.createElement('td');one.append(check);three.append(alias);row.append(one,label,three);table.append(row);
-  fields.push({node,input,value,check,alias,old:old?.[1]});
- }
- $('parameters').replaceChildren(table);$('editor').classList.remove('hidden');message('Review the graph and select the inputs Claude may change.');
- }catch(error){graph=null;$('editor').classList.add('hidden');message(error.message,true);}});
+  const file=$('file').files[0];$('file-label').textContent=file?file.name:'No file selected';if(!file)return;if(file.size>4*1024**2)throw Error('Workflow exceeds 4 MB.');
+  const data=JSON.parse(await file.text()),wrapped=data.prompt&&data.id;graph=wrapped?data.prompt:data;
+  if(!graph||Array.isArray(graph)||graph.nodes||!Object.values(graph).length||!Object.values(graph).every(n=>n.class_type&&n.inputs))throw Error('This is not an API-format graph. Export it from ComfyUI using API format.');
+  $('id').value=wrapped?data.id:(file.name.replace(/\.json$/i,'').toLowerCase().replace(/[^a-z0-9_-]/g,'-').replace(/^-+|-+$/g,'').slice(0,55)||'workflow-'+Date.now());
+  $('name').value=data.name||file.name.replace(/\.json$/i,'');$('description').value=data.description||'';fields=[];
+  const table=document.createElement('table');const head=document.createElement('tr');for(const text of ['Expose','Node / input','Parameter name']){const th=document.createElement('th');th.textContent=text;head.append(th);}table.append(head);
+  for(const [node,item]of Object.entries(graph))for(const [input,value]of Object.entries(item.inputs)){
+    if(!['string','number','boolean'].includes(typeof value))continue;
+    const row=document.createElement('tr'),check=document.createElement('input'),alias=document.createElement('input'),label=document.createElement('td');check.type='checkbox';
+    const old=Object.entries(wrapped?data.parameters||{}:{}).find(([,s])=>String(s.node)===node&&s.input===input);
+    check.checked=!!old;alias.value=old?old[0]:(input.toLowerCase().replace(/[^a-z0-9_-]/g,'_')+'_'+node.replace(/[^a-z0-9_-]/g,'_')).slice(0,64);
+    label.textContent=node+' · '+(item._meta?.title||item.class_type)+' / '+input;
+    const one=document.createElement('td'),three=document.createElement('td');one.append(check);three.append(alias);row.append(one,label,three);table.append(row);
+    fields.push({node,input,value,check,alias,old:old?.[1]});
+  }
+  $('parameters').replaceChildren(table);$('editor').classList.remove('hidden');message('Review the graph and check the inputs Claude may modify.');
+}catch(error){graph=null;$('editor').classList.add('hidden');message(error.message,true);}});
 $('approve').addEventListener('click',async()=>{if(!graph)return;$('approve').disabled=true;try{
- const parameters={};for(const field of fields.filter(f=>f.check.checked)){
-  const name=field.alias.value.trim();if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(name)||parameters[name])throw Error('Parameter names must be unique lowercase letters, digits, underscores or dashes.');
-  const type=typeof field.value==='number'?(Number.isInteger(field.value)?'integer':'number'):typeof field.value;
-  const spec={...(field.old||{}),node:field.node,input:field.input,type};
-  if(type==='string')spec.maxLength=16000;if(['seed','noise_seed'].includes(field.input)){spec.minimum=0;spec.maximum=Number.MAX_SAFE_INTEGER;}if(field.input==='steps'){spec.minimum=1;spec.maximum=150;}
-  if(['width','height'].includes(field.input)){spec.minimum=64;spec.maximum=4096;}parameters[name]=spec;
- }
- const workflow={id:$('id').value.trim(),name:$('name').value.trim(),description:$('description').value.trim(),prompt:graph,parameters};
- const result=await api('/api/import',{workflow,replace:$('replace').checked});await catalog();message('Imported '+result.imported+'. It is available to Claude immediately.');
- }catch(error){message(error.message,true);}finally{$('approve').disabled=false;}});
+  const parameters={};for(const field of fields.filter(f=>f.check.checked)){
+    const name=field.alias.value.trim();if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(name)||parameters[name])throw Error('Parameter names must be unique lowercase letters, digits, underscores or dashes.');
+    const type=typeof field.value==='number'?(Number.isInteger(field.value)?'integer':'number'):typeof field.value;
+    const spec={...(field.old||{}),node:field.node,input:field.input,type};
+    if(type==='string')spec.maxLength=16000;if(['seed','noise_seed'].includes(field.input)){spec.minimum=0;spec.maximum=Number.MAX_SAFE_INTEGER;}if(field.input==='steps'){spec.minimum=1;spec.maximum=150;}
+    if(['width','height'].includes(field.input)){spec.minimum=64;spec.maximum=4096;}parameters[name]=spec;
+  }
+  const workflow={id:$('id').value.trim(),name:$('name').value.trim(),description:$('description').value.trim(),prompt:graph,parameters};
+  const result=await api('/api/import',{workflow,replace:$('replace').checked});$('import-drawer').hidden=true;await catalog();message('Imported '+result.imported+'. Available to Claude immediately.');
+}catch(error){message(error.message,true);}finally{$('approve').disabled=false;}});
 catalog().catch(error=>message(error.message,true));
 nativeState().catch(error=>nativeMessage(error.message,true));
 </script></html>

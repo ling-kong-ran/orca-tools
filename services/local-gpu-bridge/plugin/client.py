@@ -62,86 +62,89 @@ def tool(name, description, properties=None, required=None, readonly=True):
     if 'project_id' in (required or []) and name not in ('project_git','run_project_script','project_git_branches','project_git_switch'):
         STANDALONE_TOOLS.add(name)
         required = [field for field in required or [] if field != 'project_id']
-        description += ' Omit project_id to use this MCP session’s private workspace.'
     return {'name': name, 'description': description, 'inputSchema': schema(properties, required),
             'annotations': {'readOnlyHint': readonly, 'destructiveHint': False, 'openWorldHint': False}}
 
 STR = {'type': 'string'}
-TOOLS = [
-    tool('gpu_status', 'Check worker availability and queue counts. Does not return IP addresses, hostnames, hardware models, memory sizes or software versions.'),
-    tool('list_workflows', 'List saved local ComfyUI workflows and imported workflows, availability, required asset parameters, and editable parameter types and bounds. Saved workflows are discovered automatically.'),
-    tool('run_workflow', 'Queue one approved local ComfyUI workflow. Returns a job id immediately. Only exposed parameters can change. Reuse request_id to recover an uncertain submission without duplicating it.',
+COMFYUI_TOOLS = [
+    tool('gpu_status', 'Check worker availability and queue counts without returning host, IP, hardware or version info.'),
+    tool('list_workflows', 'List approved and auto-discovered ComfyUI workflows with availability, required assets and parameter bounds.'),
+    tool('run_workflow', 'Queue one approved ComfyUI workflow; returns job_id immediately. Reuse request_id on uncertain submissions.',
          {'workflow_id': STR, 'project_id':STR, 'parameters': {'type': 'object'}, 'request_id': {'type': 'string', 'pattern': '^[a-f0-9]{32}$'}}, ['workflow_id'], False),
-    tool('list_jobs', 'List the last 100 jobs created through this bridge.'),
-    tool('job_status', 'Refresh a bridge job and list the artifacts produced by that job.', {'job_id': STR}, ['job_id']),
-    tool('cancel_pending_job', 'Cancel only this bridge job if it is still queued. Running jobs are not interrupted.', {'job_id': STR}, ['job_id'], False),
-    tool('upload_input', 'Copy an image, audio, video or 3D asset from an absolute VPS path to the ComfyUI input folder, up to 32 MB. Returns a reference for exposed image/input parameters.', {'path': STR}, ['path'], False),
-    tool('fetch_artifact', 'Download one completed job artifact onto the VPS using an exclusive filename. Returns the absolute saved path and SHA-256.',
+    tool('list_jobs', 'List the last 100 bridge workflow jobs.'),
+    tool('job_status', 'Refresh a ComfyUI bridge job and list its artifacts.', {'job_id': STR}, ['job_id']),
+    tool('cancel_pending_job', 'Cancel a queued bridge job without interrupting running jobs.', {'job_id': STR}, ['job_id'], False),
+    tool('upload_input', 'Upload an image, audio, video or 3D file (<=32 MB) from an absolute VPS path to ComfyUI input.', {'path': STR}, ['path'], False),
+    tool('fetch_artifact', 'Download a completed ComfyUI artifact to an exclusive VPS file and return its path and SHA-256.',
          {'job_id': STR, 'index': {'type': 'integer', 'minimum': 0}, 'destination_dir': STR}, ['job_id','index'], False)
 ]
 
+NATIVE_COMMON = [
+    tool('local_projects','List approved native rendering projects (id, name and Git settings only).'),
+    tool('local_status','Check native editor availability and network-isolation readiness.'),
+    tool('session_workspace','Return this session workspace or allocate a new one (new=true) to share a project_id across native engines.',{'new':{'type':'boolean'}},readonly=False),
+    tool('project_files','List approved project files, excluding secrets, executables, caches and Git metadata.',{'project_id':STR,'prefix':STR,'offset':{'type':'integer'},'limit':{'type':'integer'}},['project_id']),
+    tool('read_project_file','Read a small project text file with local addresses and paths redacted.',{'project_id':STR,'path':STR},['project_id','path']),
+    tool('download_project_file','Download an approved project file (GLB, blend, VRM, PNG, etc.) to the VPS.',{'project_id':STR,'path':STR,'destination_dir':STR},['project_id','path']),
+    tool('extract_project_archive','Extract a project zip/tar archive into a new project-relative directory asynchronously (<=100000 entries, 32 GiB; no links/executables). Poll via wait_native_job; reuse request_id on uncertain submissions.',{'project_id':STR,'archive_path':STR,'destination':STR,'strip_components':{'type':'integer','minimum':0,'maximum':8},'expected_sha256':{'type':'string','pattern':'^[a-fA-F0-9]{64}$'},'request_id':{'type':'string','pattern':'^[a-f0-9]{32}$'}},['project_id','archive_path','destination'],False),
+    tool('project_git','Sync approved local render mirror via Git: status, fetch or pull (pull resets tracked local edits without backup; commit/push on VPS first).',{'project_id':STR,'operation':{'type':'string','enum':['status','fetch','pull']},'request_id':STR},['project_id'],False),
+    tool('native_job_status','One-shot status check and artifact list for a native job. Use wait_native_job to wait.',{'job_id':STR},['job_id']),
+    tool('wait_native_job','Wait up to 25s (default 15s) for an existing native job. If waiting=true, call again with the same job_id; never use Bash sleep timers or resubmit.',{'job_id':STR,'max_wait_seconds':{'type':'integer','minimum':1,'maximum':25}},['job_id']),
+    tool('fetch_native_artifact','Download a native job artifact (including partial_success outputs) to an exclusive VPS file with SHA-256.',{'job_id':STR,'index':{'type':'integer'},'destination_dir':STR},['job_id','index'],False)
+]
 GIT_BRANCH_TOOLS = [
     tool('project_git_branches', 'List branches on the configured remote for an approved GPU render project.',
          {'project_id': STR}, ['project_id']),
     tool('project_git_switch', 'Switch an approved GPU render project to a branch on its configured remote. Close its editor first. Local changes and conflicting files block the switch.',
          {'project_id': STR, 'branch': STR}, ['project_id','branch'], False),
 ]
-TOOLS += GIT_BRANCH_TOOLS
+TOOLS = COMFYUI_TOOLS + NATIVE_COMMON + GIT_BRANCH_TOOLS
+NATIVE_COMMON_BY_NAME = {t['name']: t for t in NATIVE_COMMON}
 
-NATIVE_COMMON = [
-    tool('local_projects','List approved local rendering projects. Names, Git settings and ids only; no local absolute paths.'),
-    tool('local_status','Check native editor availability and network-isolation readiness. No hardware or public network information.'),
-    tool('project_files','List approved project files, excluding secrets, executables, caches and Git metadata.',{'project_id':STR,'prefix':STR,'offset':{'type':'integer'},'limit':{'type':'integer'}},['project_id']),
-    tool('read_project_file','Read one small project text file. Local addresses and absolute paths are redacted.',{'project_id':STR,'path':STR},['project_id','path']),
-    tool('download_project_file','Download one approved local project file, such as a generated GLB, blend scene or screenshot, onto the VPS. Does not expose arbitrary local files.',{'project_id':STR,'path':STR,'destination_dir':STR},['project_id','path']),
-    tool('extract_project_archive','Extract an archive already downloaded to an approved GPU project into a NEW project-relative directory. Supports zip, tar, tar.gz, tgz, tar.bz2, tar.xz, tar.zst (Python 3.14+). Never overwrites or deletes the source. Rejects links, protected paths and executable files; limits 100000 entries/32 GiB. Returns a native job id immediately: poll native_job_status or wait_native_job. strip_components=1 removes a containing top-level folder. Optional expected_sha256 verifies the archive first. Reuse request_id after uncertain submissions.',{'project_id':STR,'archive_path':STR,'destination':STR,'strip_components':{'type':'integer','minimum':0,'maximum':8},'expected_sha256':{'type':'string','pattern':'^[a-fA-F0-9]{64}$'},'request_id':{'type':'string','pattern':'^[a-f0-9]{32}$'}},['project_id','archive_path','destination'],False),
-    tool('project_git','Git is the only project sync path. status reads branch/head/change counts. fetch updates the configured remote branch. pull fetches then resets the local render mirror to that branch, discarding local tracked edits without backup. Commit and push development changes on the VPS before rendering; local tracked edits may be discarded. pull/fetch return a native task id. No shell, arbitrary Git args, remote URL changes, commit or push are exposed.',{'project_id':STR,'operation':{'type':'string','enum':['status','fetch','pull']},'request_id':STR},['project_id'],False),
-    tool('native_job_status','Check a native render task once and list artifacts. To wait, use wait_native_job with the same job_id; do not create background sleep timers.',{'job_id':STR},['job_id']),
-    tool('wait_native_job','Wait for an existing native task for up to 25 seconds (default 15), then return its latest status. If waiting=true, call this tool again with the SAME job_id. Never create Bash sleep commands, background wait timers or duplicate submissions to wait for rendering. This tool does not stop or restart any render.',{'job_id':STR,'max_wait_seconds':{'type':'integer','minimum':1,'maximum':25}},['job_id']),
-    tool('fetch_native_artifact','Download a registered native render artifact to an exclusive file on the VPS and verify SHA-256. Failed batches with result.partial_success=true retain successful artifacts; download these and retry only result.failed_screenshots.',{'job_id':STR,'index':{'type':'integer'},'destination_dir':STR},['job_id','index'],False)
-]
-GODOT_TOOLS = NATIVE_COMMON + [
-    tool('run_project_script','Execute a synchronized project GDScript, including tools/shots.gd screenshot galleries. Project script access and native network isolation are required. user_args follow --; use project_subdir=client for a client-rooted script. output_paths selects generated project artifacts to collect (default docs/shots). Gallery Godot/Go/server process calls are brokered; no generic shell is exposed.', {'project_id':STR,'script':STR,'user_args':{'type':'array','items':STR},'timeout_seconds':{'type':'integer'},'output_paths':{'type':'array','items':STR},'project_subdir':STR,'headless':{'type':'boolean'},'request_id':STR},['project_id','script'],False),
-    tool('capture_scene','Run an existing scene from the approved local Godot project using its GPU, then capture a PNG. Supports scene-specific user_args such as --outfits and --view; these follow the Godot -- separator. Use run_project_script for project screenshot galleries or custom GDScript. Project scripts run locally; only synchronize trusted project code. Requires native network isolation.',
+GODOT_TOOLS = [
+    tool('run_project_script','Run a synchronized Godot GDScript (e.g. tools/shots.gd). Requires allow_scripts and network isolation; collects output_paths (default docs/shots).', {'project_id':STR,'script':STR,'user_args':{'type':'array','items':STR},'timeout_seconds':{'type':'integer'},'output_paths':{'type':'array','items':STR},'project_subdir':STR,'headless':{'type':'boolean'},'request_id':STR},['project_id','script'],False),
+    tool('capture_scene','Render an existing Godot scene on GPU and capture a PNG. Supports user_args after --; requires network isolation.',
          {'project_id':STR,'scene':STR,'width':{'type':'integer'},'height':{'type':'integer'},'wait_seconds':{'type':'number'},'user_args':{'type':'array','items':STR},'renderer':{'type':'string','enum':['forward_plus','mobile','gl_compatibility']},'request_id':STR},['project_id'],False)
-]
-BLENDER_TOOLS = NATIVE_COMMON + [
-    tool('blender_operation','Control the dedicated local Blender instance using typed operations or Python. execute_code {code,parameters?} executes Python with bpy, project_root, parameters; returns filtered result JSON (set result=...), bounded messages and diagnostics; output_paths registers project-relative generated files as downloadable artifacts; run_script {path,user_args?,parameters?} runs a synchronized project .py file. Script access must be enabled. No generic shell tool. Arguments: scene_info {} returns objects and capabilities.vrm_import/vrm_export; open/save {path relative to project, replace? for save}; import_asset {path, including .vrm with the installed VRM extension}; export_asset {path .glb, .obj or .vrm,replace?}; create_primitive {kind:cube|sphere|plane|cylinder|cone|torus|monkey,name?,location?,rotation?,scale?}; set_transform {name,location?,rotation?,scale?}; set_material {name,color:[r,g,b,a],roughness?,metallic?}; set_camera {location,target?,lens?}; delete_object {name}; render {engine:cycles|eevee,width?,height?,samples?}. Vectors have three numbers; rotations are radians. viewport_capture {width?,height?} captures only the 3D viewport. batch {steps:[{operation,arguments}],continue_on_error?,timeout_seconds?} runs up to 32 sequential steps, preserves successful artifacts and reports progress. Nested batches are not supported. Returns a task id. Requires native network isolation.',
-         {'project_id':STR,'operation':{'type':'string','enum':['scene_info','open','save','import_asset','export_asset','create_primitive','set_transform','set_material','set_camera','delete_object','render','execute_code','run_script','viewport_capture','batch']},'arguments':{'type':'object'},'request_id':STR},['project_id','operation'],False)
-]
-
-BLENDER_TOOLS += [
-    tool('blender_tasks','List the latest Blender jobs, progress and filtered results. Optionally filter by project.',{'project_id':STR}),
-    tool('cancel_blender_task','Cancel a queued Blender task, or stop the managed Blender process for a running task. Running cancellation discards unsaved scene changes. Save first when possible. Does not stop Unity, Godot or VRoid.',{'job_id':STR},['job_id'],False)
-]
-
-VROID_TOOLS = NATIVE_COMMON[:5] + [t for t in NATIVE_COMMON if t['name'] in ('project_git','extract_project_archive','native_job_status','wait_native_job')] + [
-    tool('vroid_tools','List supported VRoid operations and their argument fields. VRoid Studio uses a managed local editor; Toolkit export_vrm supports VRM 1.0 and 0.x after installing the Studio export extension.'),
-    tool('vroid_operation','Control local VRoid Studio: create/open characters, face/body/hair/outfit presets, sliders and colors, camera, preview-only screenshots, save .vroid, and export_vrm. export_vrm requires {path: project-relative .vrm, title, author, format:1.0|0.0 (default 1.0), replace?:boolean}; it exports the current character without a dialog and returns to editing. Metadata has restrictive license defaults and no saved local contact details. Fetch with download_project_file, or use Blender import_asset. First read vroid_tools for the current server operation allowlist; use help for details. If an older session rejects export_vrm, call operation=save with exactly the same .vrm path/title/author/format/replace arguments; this is the same exporter, with no session restart. state reports editor_connected, model_ready and phase: awaiting_model means the editor is running WITHOUT an open character. Call create or open next; waiting cannot load a character. open/save paths are relative to an approved project. save requires path; replace=true allows overwrite. main_menu requires discard_changes=true after saving. screenshot/previews only mode=inline. Text metadata is filtered; images contain only the model preview. No shell, raw commands or whole-window screenshots. A timed-out edit may still be running: query status before repeating.',
-         {'project_id':STR,'operation':STR,'arguments':{'type':'object'}},['project_id','operation'],False)
 ]
 
 STOP_ARGS = {'project_id':STR,'discard_changes':{'type':'boolean'}}
-BLENDER_TOOLS.append(tool('blender_stop','Stop this project editor after saving wanted changes.',STOP_ARGS,['project_id','discard_changes'],False))
-VROID_TOOLS.append(tool('vroid_stop','Stop this project editor after saving wanted changes.',STOP_ARGS,['project_id','discard_changes'],False))
+BLENDER_TOOLS = [
+    tool('blender_operation','Run a typed Blender operation or script asynchronously (returns job_id; requires network isolation). Operations: scene_info, open, save, import_asset/export_asset (.glb/.obj/.vrm), create_primitive, set_transform, set_material, set_camera, delete_object, render, viewport_capture, execute_code/run_script (requires allow_scripts), batch (<=32 steps).',
+         {'project_id':STR,'operation':{'type':'string','enum':['scene_info','open','save','import_asset','export_asset','create_primitive','set_transform','set_material','set_camera','delete_object','render','execute_code','run_script','viewport_capture','batch']},'arguments':{'type':'object'},'request_id':STR},['project_id','operation'],False),
+    tool('blender_tasks','List recent Blender jobs, progress and filtered results, optionally filtered by project.',{'project_id':STR}),
+    tool('cancel_blender_task','Cancel a queued Blender task or stop managed Blender for a running task (discards unsaved changes).',{'job_id':STR},['job_id'],False),
+    tool('blender_stop','Stop the managed Blender editor for this project after saving wanted changes.',STOP_ARGS,['project_id','discard_changes'],False)
+]
 
-# tripo-local lists the GPU computer's Tripo Studio tools at run time; these two move files.
+VROID_TOOLS = [
+    tool('vroid_tools','List supported VRoid Studio operations, argument fields and compatibility details.'),
+    tool('vroid_operation','Control managed VRoid Studio (state, status, create, open, edit presets/params, camera, inline previews, save .vroid, export_vrm, set_vrm_license, main_menu). Call vroid_tools first for allowed operations and fields; query status before retrying timed-out edits.',
+         {'project_id':STR,'operation':STR,'arguments':{'type':'object'}},['project_id','operation'],False),
+    tool('vroid_stop','Stop the managed VRoid Studio editor for this project after saving wanted changes.',STOP_ARGS,['project_id','discard_changes'],False)
+]
+
 TRIPO_FILE_TOOLS = [
-    tool('tripo_upload','Send a VPS file (concept PNG/JPG/WEBP, or a GLB/GLTF/OBJ/FBX/STL mesh, at most 40 MB) to the GPU computer for Tripo Studio. Returns a tripo:inputs/... path: pass it wherever a workflow step asks for a local image_path, front/left/back/right, reference_images or model_path.',
+    tool('tripo_upload','Upload a VPS image or 3D mesh (<=40 MB) for Tripo Studio. Returns a tripo:inputs/... handle.',
          {'path':STR},['path'],False),
-    tool('tripo_download','Download a Tripo result file (a tripo:archive/... or tripo:assets/... path returned by tripo_get_workflow or tripo_get_model) into an absolute VPS folder; checks the size and returns its SHA-256.',
+    tool('tripo_download','Download a Tripo result handle (tripo:archive/... or tripo:assets/...) to an absolute VPS folder with SHA-256.',
          {'path':STR,'destination_dir':STR},['path','destination_dir'],False),
 ]
+TRIPO_TOOLS = [
+    tool('tripo_tools','List available Tripo Studio workflow, model and image tools with their input schemas.'),
+    tool('tripo_call','Invoke a Tripo Studio tool discovered via tripo_tools. Pass tripo:inputs/... handles for local inputs.',
+         {'name':STR,'arguments':{'type':'object'}},['name'],False),
+] + TRIPO_FILE_TOOLS
 TRIPO_FILE_NAMES = {t['name'] for t in TRIPO_FILE_TOOLS}
+TRIPO_STATIC_NAMES = {t['name'] for t in TRIPO_TOOLS}
 
-UNITY_TOOLS = NATIVE_COMMON + [
-    tool('unity_start','Start the managed Unity Editor in automated mode (-automated), keeping graphics enabled. Pulls Git first if configured. Import may take time; use unity_editor_state and unity_tools afterwards. Already-open editors need unity_recover to change startup mode. No desktop screenshot fallback.',{'project_id':STR},['project_id'],False),
-    tool('unity_editor_state','Read managed Unity automation mode and Pipeline health without waiting on the Editor main thread. Reports covered blocking dialogs with filtered text. Detection is Pipeline-only: older Editors, OS file pickers and third-party dialogs may be missed even when ready=true. No tokens, ports, hardware or local paths are returned.',{'project_id':STR},['project_id']),
-    tool('unity_recover','Restart ONLY the approved managed Unity Editor in automated mode when blocked. Requires discard_changes=true: unsaved edits are lost; save wanted changes first. Does not restart GPU Bridge or Blender and never retries the interrupted edit. Returns immediately after launch; poll unity_editor_state then unity_tools. Do not repeatedly restart a compiling/importing Editor. Reuse request_id after an uncertain response within the same Bridge session; after a Bridge restart inspect state first.',{'project_id':STR,'discard_changes':{'type':'boolean'},'request_id':{'type':'string','pattern':'^[a-f0-9]{32}$'}},['project_id','discard_changes'],False),
-    tool('unity_stop','Stop only the managed Unity Editor for this project. Save scene changes through an exposed Editor tool first.',{'project_id':STR},['project_id'],False),
+UNITY_TOOLS = [
+    tool('unity_start','Start managed Unity Editor in -automated mode (pulls Git first if configured). Poll unity_editor_state then unity_tools.',{'project_id':STR},['project_id'],False),
+    tool('unity_editor_state','Read managed Unity automation mode, Pipeline health and covered blocking dialogs without blocking the main thread.',{'project_id':STR},['project_id']),
+    tool('unity_recover','Restart only the managed Unity Editor in automated mode when blocked (requires discard_changes=true; never retries edits). Reuse request_id on uncertain responses.',{'project_id':STR,'discard_changes':{'type':'boolean'},'request_id':{'type':'string','pattern':'^[a-f0-9]{32}$'}},['project_id','discard_changes'],False),
+    tool('unity_stop','Stop only the managed Unity Editor for this project. Save scene changes first.',{'project_id':STR},['project_id'],False),
     tool('unity_tools','List operation names. Use query to search names and descriptions, name for one exact input schema, or full=true for the complete catalog.',
          {'project_id':STR,'query':STR,'name':STR,'full':{'type':'boolean'}},['project_id']),
-    tool('unity_call','Invoke a tool discovered with unity_tools. For game_view or scene_view, use the returned project_id and path with download_project_file to stream the PNG. No automatic retry of edits.',{'project_id':STR,'name':STR,'arguments':{'type':'object'}},['project_id','name'],False),
+    tool('unity_call','Invoke a tool discovered via unity_tools. Download captured view PNGs via download_project_file; never auto-retry edits.',{'project_id':STR,'name':STR,'arguments':{'type':'object'}},['project_id','name'],False),
 ]
 
 def vroid_state_result(result, operation):
@@ -193,8 +196,14 @@ class NoCredentialRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-for namespace in (GODOT_TOOLS,BLENDER_TOOLS,VROID_TOOLS,UNITY_TOOLS):
-    namespace.append(tool('session_workspace','Return this session workspace or allocate an independent workspace to run another task in parallel. Pass its project_id to any native tool.',{'new':{'type':'boolean'}},readonly=False))
+NAMESPACES = {
+    'comfyui': ('local-gpu', TOOLS, 'Approved ComfyUI workflows and shared native project, Git, file, archive, job and session_workspace tools. Native dev stays on the VPS: commit/push, then project_git pull. Pass project_id from local_projects or session_workspace to share a workspace across engines.'),
+    'godot': ('godot-local', GODOT_TOOLS, 'Godot scene capture and synchronized project scripts. Use local-gpu for local_projects, session_workspace, project_git, file transfers and wait_native_job.'),
+    'blender': ('blender-local', BLENDER_TOOLS, 'Managed Blender operations and task control. Use local-gpu for local_projects, session_workspace, project_git, file transfers and wait_native_job.'),
+    'vroid': ('vroid-local', VROID_TOOLS, 'Managed VRoid Studio character editing and VRM export. Call vroid_tools for allowed operations; use local-gpu for project files, Git and session_workspace.'),
+    'unity': ('unity-local', UNITY_TOOLS, 'Managed Unity Editor lifecycle and Pipeline tools. Call unity_tools then unity_call; use local-gpu for project files, Git and session_workspace.'),
+    'tripo': ('tripo-local', TRIPO_TOOLS, 'Tripo Studio 3D workflows via the GPU computer. Call tripo_tools then tripo_call; use tripo_upload and tripo_download for file handles.'),
+}
 
 class Client:
     def __init__(self, config_path):
@@ -243,10 +252,19 @@ class Client:
             raise ValueError(str(detail)[:2000]) from None
         except (urllib.error.URLError, TimeoutError):
             raise ValueError('The local GPU computer is unreachable. Check that this computer, Tailscale and Local GPU Bridge are running; keep the same request_id when retrying a submission.') from None
+    def tripo_catalog(self):
+        response = self.request('/v1/tripo/tools')
+        listed = [t for t in response.get('tools', [])
+                  if isinstance(t, dict) and str(t.get('name', '')).startswith('tripo_') and t['name'] not in TRIPO_STATIC_NAMES]
+        listed.sort(key=lambda t: t['name'])
+        result = {'tools': listed}
+        if isinstance(response.get('paths'), str):
+            result['paths'] = response['paths']
+        return result
     def tripo_tools(self):
-        try: listed = self.request('/v1/tripo/tools').get('tools', [])
+        try: listed = Client.tripo_catalog(self)['tools']
         except ValueError: listed = []
-        return TRIPO_FILE_TOOLS + [t for t in listed if isinstance(t, dict) and str(t.get('name', '')).startswith('tripo_') and t['name'] not in TRIPO_FILE_NAMES]
+        return TRIPO_FILE_TOOLS + listed
     def wait_native_job(self,args):
         ident=args.get('job_id');seconds=args.get('max_wait_seconds',15)
         if not isinstance(ident,str) or not re.fullmatch('[a-f0-9]{32}',ident):raise ValueError('Invalid job id.')
@@ -332,6 +350,12 @@ class Client:
         if name=='unity_tools':return self.unity_catalog(args)
         if name in ('unity_start','unity_stop','unity_call'):
             return self.request('/v1/unity/'+name[6:],args)
+        if name=='tripo_tools':return self.tripo_catalog()
+        if name=='tripo_call':
+            target = args['name']
+            if not isinstance(target, str) or not target.startswith('tripo_') or target in TRIPO_STATIC_NAMES:
+                raise ValueError('This Tripo tool is not exposed.')
+            return self.request('/v1/tripo/call', {'name': target, 'arguments': args.get('arguments') or {}})
         if name=='tripo_upload':return self.tripo_upload(args)
         if name=='tripo_download':return self.tripo_download(args)
         if name=='vroid_tools':return self.request('/v1/vroid/tools')
@@ -455,8 +479,18 @@ def check_args(definition, args):
         if kind=='boolean' and type(value)is not bool or kind=='array' and not isinstance(value,list) or kind=='number' and type(value)not in (int,float):raise ValueError('Wrong type for '+key)
         if 'enum' in fields[key] and value not in fields[key]['enum']:raise ValueError('Invalid option for '+key)
 
-def serve(client,tools=None):
-    tools=TOOLS if tools is None else tools
+def serve(client,tools=None,namespace=None):
+    if namespace is None:
+        if tools is None or tools is TOOLS: namespace='comfyui'
+        elif tools is GODOT_TOOLS: namespace='godot'
+        elif tools is BLENDER_TOOLS: namespace='blender'
+        elif tools is VROID_TOOLS: namespace='vroid'
+        elif tools is UNITY_TOOLS: namespace='unity'
+        elif tools is TRIPO_TOOLS or callable(tools): namespace='tripo'
+        else: namespace='comfyui'
+    server_name, default_tools, instructions = NAMESPACES[namespace]
+    tools = default_tools if tools is None else tools
+    compat_tools = NATIVE_COMMON if namespace in ('godot','blender','vroid','unity') else ()
     import threading
     writes = threading.Lock()
     available = threading.Condition()
@@ -477,15 +511,18 @@ def serve(client,tools=None):
             if method == 'initialize':
                 version = params.get('protocolVersion')
                 if version not in ('2024-11-05','2025-03-26','2025-06-18'): version='2025-03-26'
-                result = {'protocolVersion':version,'capabilities':{'tools':{}},'serverInfo':{'name':'local-gpu','version':'1.11.0'},
-                          'instructions':'Use only listed workflows/projects and exposed tools. Native development stays on the VPS: commit and push on the VPS, then use project_git pull or automatic Git update before rendering. Git is the only project synchronization method; local tracked edits are disposable and discarded without backup before reset. Project GDScript and Blender Python are available when allow_scripts is enabled. No generic shell is exposed. Run native rendering only after network isolation is ready. Scripts run with local user file access; do not query host identity or network metadata. Poll job status with reasonable delays. Do not interrupt unrelated local jobs.'}
+                result = {'protocolVersion':version,'capabilities':{'tools':{}},'serverInfo':{'name':server_name,'version':'1.12.0'},
+                          'instructions':instructions}
             elif method == 'ping': result = {}
             elif method == 'tools/list': result = {'tools': tools() if callable(tools) else tools}
             elif method == 'tools/call':
                 name = params.get('name')
-                # Tripo Studio tools are validated by the GPU computer's plugin against its own schemas.
-                passthrough = callable(tools) and isinstance(name, str) and name.startswith('tripo_') and name not in TRIPO_FILE_NAMES
-                definition = None if passthrough else next((t for t in (TRIPO_FILE_TOOLS if callable(tools) else tools) if t['name'] == name), None)
+                # Keep direct tripo_* calls working for sessions that cached older tool lists.
+                passthrough = (namespace == 'tripo' or callable(tools)) and isinstance(name, str) and name.startswith('tripo_') and name not in TRIPO_STATIC_NAMES
+                exposed = TRIPO_TOOLS if callable(tools) else tools
+                definition = None if passthrough else next((t for t in exposed if t['name'] == name), None)
+                if not passthrough and not definition and compat_tools:
+                    definition = next((t for t in compat_tools if t['name'] == name), None)
                 if not passthrough and not definition: raise ValueError('Unknown tool.')
                 try:
                     args = params.get('arguments') or {}
@@ -495,7 +532,7 @@ def serve(client,tools=None):
                     else:
                         check_args(definition,args)
                         value = client.call(definition['name'],args)
-                        result = value if definition['name']=='vroid_operation' else {'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False)}], 'isError':False}
+                        result = value if definition['name'] in ('vroid_operation','tripo_call') else {'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False)}], 'isError':False}
                 except Exception as error:
                     result = {'content':[{'type':'text','text':str(error)[:2400]}], 'isError':True}
             else:
@@ -524,12 +561,12 @@ def serve(client,tools=None):
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--config',default=str(user_home()/'.config/local-gpu-bridge/client.json'));parser.add_argument('--self-test',action='store_true');parser.add_argument('--namespace',choices=['comfyui','godot','blender','vroid','tripo','unity'],default='comfyui');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--config',default=str(user_home()/'.config/local-gpu-bridge/client.json'));parser.add_argument('--self-test',action='store_true');parser.add_argument('--namespace',choices=list(NAMESPACES),default='comfyui');args=parser.parse_args()
     try:
         client=Client(args.config)
         if args.self_test:
             print(json.dumps({'status':client.call('gpu_status',{}),'catalog':client.call('list_workflows',{})},ensure_ascii=False));return
-        serve(client,{'comfyui':TOOLS,'godot':GODOT_TOOLS,'blender':BLENDER_TOOLS,'vroid':VROID_TOOLS,'unity':UNITY_TOOLS,'tripo':client.tripo_tools}[args.namespace])
+        serve(client,namespace=args.namespace)
     except Exception as error:
         print('Local GPU plugin: '+str(error)[:500],file=sys.stderr);sys.exit(1)
 

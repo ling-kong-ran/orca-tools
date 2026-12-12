@@ -12,6 +12,7 @@ from collections import Counter
 from contextlib import contextmanager
 from native_unity_commands import TOOLS as QUALIFIED_TOOLS, BY_NAME, invoke
 from native_control import inside
+from remote_privacy import remote_text
 
 # No general shell, C# eval, machine diagnostics, account management, or desktop fallback.
 EXCLUDED = 'exec,script.eval,script.eval_file,system.*,environment.*,network.*,auth.*,account.*,license.*,desktop.*'
@@ -19,6 +20,53 @@ DENIED = re.compile(r'(?:^|[._ /-])(?:exec|shell|eval|eval_file|environment|syst
 DENIED_NAMES = {'batch', 'invoke_menu', 'run_audit', 'resolve'}
 CAPTURE_PATHS = {'game_view':'save_path', 'scene_view':'save_path', 'screenshot':'output',
                  'editor_element':'output', 'runtime_element':'output'}
+COMPILER_ERROR = re.compile(
+    r'^(?P<path>(?:Assets|Packages|Library[\\/]PackageCache)[\\/][^:\r\n]+?\.cs)'
+    r'\((?P<line>\d{1,8})(?:,(?P<column>\d{1,8}))?\):\s+error\s+'
+    r'(?P<code>CS\d{4,5}):\s+(?P<message>.+)$', re.IGNORECASE)
+
+
+def compile_diagnostic(log):
+    """Read a bounded set of C# diagnostics from this managed launch."""
+    if log is None:
+        return None
+    try:
+        with log.open('rb') as stream:
+            end = stream.seek(0, os.SEEK_END)
+            start = max(0, end - 256 * 1024)
+            stream.seek(start)
+            tail = stream.read(end - start)
+    except OSError:
+        return None
+    if start:
+        tail = tail.partition(b'\n')[2]
+
+    entries = []
+    seen = set()
+    for line in reversed(tail.decode('utf-8', errors='replace').splitlines()):
+        match = COMPILER_ERROR.fullmatch(line)
+        if not match:
+            continue
+        fields = match.groupdict()
+        path = fields['path'].replace('\\', '/')
+        if len(path) > 500 or any(part in ('', '.', '..') for part in path.split('/')):
+            continue
+        message = remote_text(fields['message'][:800], resources=True)
+        message = re.sub(r'(?i)(?<!\w)(?:file:/+|/(?:home|Users|tmp|mnt|var)/)[^\s"\']+', '[local path]', message)
+        message = re.sub(r'(?i)\b(?:bearer\s+|(?:token|api[_ -]?key|password|secret)\s*[:=]\s*)[^\s,;]+',
+                         '[credential]', message)
+        entry = {'path': remote_text(path, resources=True), 'line': int(fields['line']),
+                 'column': int(fields['column']) if fields['column'] else None,
+                 'code': fields['code'].upper(), 'message': message}
+        key = tuple(entry.values())
+        if key not in seen:
+            seen.add(key)
+            entries.append(entry)
+        if len(entries) == 20:
+            break
+    if entries:
+        return {'code': 'compile_errors', 'entries': entries[::-1]}
+    return None
 
 
 def capture_path(root, requested, *, asset_relative=False):
@@ -107,6 +155,7 @@ class UnityControl:
         self.native = native
         self.editor = None
         self.editor_project = None
+        self.editor_log = None
         self.rpc_process = None
         self.pipeline_ready = False
         self.pending = {}
@@ -172,37 +221,49 @@ class UnityControl:
         result={'running':True,'ready':False,'state':'unreachable','automated':None,
                 'dialog_detection':'pipeline_only'}
         try:
-            descriptor=startup_path(root,'Library/Pipeline/.unity-pipeline-port')
-            if descriptor.stat().st_size>65536: return result
-            data=json.loads(descriptor.read_text(encoding='utf-8'))
-            # A stale/foreign descriptor must never redirect a credential-bearing probe.
-            if data.get('pid')!=editor.process.pid or pathlib.Path(data.get('projectPath','')).resolve()!=root.resolve():
-                return result
-            port=data.get('port');token=data.get('evalToken')
-            if type(port)is not int or not 1<=port<=65535 or not isinstance(token,str) or not token or len(token)>4096:
-                return result
-            result['automated']=data.get('mode')=='batchmode' or not bool(data.get('info'))
-            class NoRedirect(urllib.request.HTTPRedirectHandler):
-                def redirect_request(self,*args,**kwargs):return None
-            opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
-            req=urllib.request.Request('http://127.0.0.1:'+str(port)+'/api/status',headers={'Authorization':'Bearer '+token})
-            with opener.open(req,timeout=3) as response:
-                raw=response.read(65537)
-            if len(raw)>65536:return result
-            value=json.loads(raw)
-            state=value.get('status')
-            if state not in ('ready','settling','blocked_by_dialog','compiling','reloading','error'):state='unavailable'
-            result.update(state=state,ready=state=='ready')
-            if isinstance(value.get('dialog'),dict):
-                from native_control import private_result
-                result['dialog']=private_result({k:value['dialog'][k] for k in ('title','message','buttons') if k in value['dialog']})
-            # Older Editors and OS file pickers are outside Pipeline's dialog coverage.
-            if result['automated'] is False:
-                result['next']='Restart with unity_recover(discard_changes=true) after saving any wanted edits to enable automated mode. Pipeline may miss native dialogs.'
-            elif state=='blocked_by_dialog':
-                result['next']='Inspect the dialog; unity_recover(discard_changes=true) restarts only this managed Editor. It does not click dialogs or retry edits.'
-        except (OSError,ValueError,AttributeError):pass
+            self.probe_pipeline(root, editor, result)
+        except (OSError, ValueError, AttributeError):
+            pass
+        if result['state'] in ('unreachable', 'error', 'unavailable'):
+            diagnostic = compile_diagnostic(self.editor_log)
+            if diagnostic:
+                result.update(state='error', diagnostic=diagnostic,
+                              next='Fix the reported project compile errors, then check unity_editor_state again.')
+            elif result['state']=='unreachable':
+                result['diagnostic'] = {'code': 'pipeline_unreachable'}
+                result['next'] = 'The editor is running. Poll unity_editor_state while it initializes the project.'
         return result
+
+    def probe_pipeline(self, root, editor, result):
+        descriptor=startup_path(root,'Library/Pipeline/.unity-pipeline-port')
+        if descriptor.stat().st_size>65536: return
+        data=json.loads(descriptor.read_text(encoding='utf-8'))
+        # A stale/foreign descriptor must never redirect a credential-bearing probe.
+        if data.get('pid')!=editor.process.pid or pathlib.Path(data.get('projectPath','')).resolve()!=root.resolve():
+            return
+        port=data.get('port');token=data.get('evalToken')
+        if type(port)is not int or not 1<=port<=65535 or not isinstance(token,str) or not token or len(token)>4096:
+            return
+        result['automated']=data.get('mode')=='batchmode' or not bool(data.get('info'))
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self,*args,**kwargs):return None
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+        req=urllib.request.Request('http://127.0.0.1:'+str(port)+'/api/status',headers={'Authorization':'Bearer '+token})
+        with opener.open(req,timeout=3) as response:
+            raw=response.read(65537)
+        if len(raw)>65536:return
+        value=json.loads(raw)
+        state=value.get('status')
+        if state not in ('ready','settling','blocked_by_dialog','compiling','reloading','error'):state='unavailable'
+        result.update(state=state,ready=state=='ready')
+        if isinstance(value.get('dialog'),dict):
+            from native_control import private_result
+            result['dialog']=private_result({k:value['dialog'][k] for k in ('title','message','buttons') if k in value['dialog']})
+        # Older Editors and OS file pickers are outside Pipeline's dialog coverage.
+        if result['automated'] is False:
+            result['next']='Restart with unity_recover(discard_changes=true) after saving any wanted edits to enable automated mode. Pipeline may miss native dialogs.'
+        elif state=='blocked_by_dialog':
+            result['next']='Inspect the dialog; unity_recover(discard_changes=true) restarts only this managed Editor. It does not click dialogs or retry edits.'
 
     def recover(self, project_id, discard_changes=False, request_id=None):
         if discard_changes is not True:
@@ -253,6 +314,9 @@ class UnityControl:
                     self.project(project_id)
             log = (self.session_dir or pathlib.Path(self.settings().get('unity_data_dir') or self.native.root/'unity'))/'editor.log'
             log.parent.mkdir(parents=True, exist_ok=True)
+            if log.is_file():
+                log.replace(log.with_name('editor.previous.log'))
+            self.editor_log = log
             recovered = preserve_scene_backups(root)
             # Unity needs shader/compiler/package-manager children. The parent and
             # children are killed together when this bounded Windows job closes.
@@ -326,9 +390,14 @@ class UnityControl:
         self._send('initialize',{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'orca-toolkit','version':'1'}})
         self._send('notifications/initialized',notify=True)
 
-    def tools(self, project_id):
+    def tools(self, project_id, *, health=None):
         with self.lock:
             self.pipeline_ready = False
+            if health is None:
+                health = self.editor_state(project_id)
+            diagnostic = health.get('diagnostic')
+            if diagnostic and diagnostic['code'] == 'compile_errors':
+                return self.tool_catalog(project_id, [], diagnostic)
             self.ensure_rpc(project_id)
             tools = []
             catalog = self._send('tools/list').get('tools', [])
@@ -348,12 +417,18 @@ class UnityControl:
                              'inputSchema':{**entry['inputSchema'], 'properties':props}}
                 tools.append({k:entry[k] for k in ('name','description','inputSchema') if k in entry})
             self.pipeline_ready = any(entry['name'] != 'unity-cli-status' for entry in tools)
-            exposed = tools + QUALIFIED_TOOLS
-            if project_id.startswith('scratch.'):
-                # Standalone workspaces may capture and inspect their editor without installing executable packages.
-                standalone = set(CAPTURE_PATHS) | {'console.get','console.status','test.list','unity-cli-status'}
-                exposed = [entry for entry in exposed if entry['name'] in standalone]
-            return {'tools':exposed, 'ready':self.pipeline_ready}
+            return self.tool_catalog(project_id, tools, diagnostic)
+
+    def tool_catalog(self, project_id, tools, diagnostic):
+        exposed = tools + QUALIFIED_TOOLS
+        if project_id.startswith('scratch.'):
+            # Standalone workspaces may capture and inspect their editor without installing executable packages.
+            standalone = set(CAPTURE_PATHS) | {'console.get','console.status','test.list','unity-cli-status'}
+            exposed = [entry for entry in exposed if entry['name'] in standalone]
+        result = {'tools': exposed, 'ready': self.pipeline_ready}
+        if not self.pipeline_ready and diagnostic:
+            result['diagnostic'] = diagnostic
+        return result
 
     def capture(self, project_id, name, arguments):
         project, root = self.project(project_id)
@@ -383,10 +458,18 @@ class UnityControl:
         if not isinstance(name,str) or DENIED.search(name) or name in DENIED_NAMES: raise ValueError('This Unity tool is not exposed.')
         arguments = {} if arguments is None else arguments
         if not isinstance(arguments,dict) or len(json.dumps(arguments))>65536: raise ValueError('Unity arguments must be an object under 64 KB.')
-        if self.editor_state(project_id).get('state')=='blocked_by_dialog':
+        health = self.editor_state(project_id)
+        if health.get('state')=='blocked_by_dialog':
             raise ValueError('Unity is blocked by a dialog. Read unity_editor_state; save wanted changes before unity_recover(discard_changes=true). The edit was not submitted.')
+        diagnostic = health.get('diagnostic')
+        if diagnostic and diagnostic['code'] == 'compile_errors':
+            if name in ('console.get', 'console.status'):
+                return invoke(self, project_id, name, arguments, diagnostic=diagnostic)
+            entries = diagnostic['entries']
+            locations = ', '.join(f"{e['path']}:{e['line']} {e['code']}" for e in entries[:4])
+            raise ValueError('Unity project compilation failed. '+locations+'. Read unity_editor_state for details.')
         with self.lock:
-            exposed = {tool['name'] for tool in self.tools(project_id)['tools']}
+            exposed = {tool['name'] for tool in self.tools(project_id, health=health)['tools']}
             if name not in exposed: raise ValueError('Read unity_tools and use an exposed tool name.')
             if name in BY_NAME: return invoke(self, project_id, name, arguments)
             try:

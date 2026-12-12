@@ -84,7 +84,7 @@ python scripts/tripo-login.py --region cn --cookie
 
 ## VPS 端
 
-用现有的 VPS 安装器或 marketplace 更新插件（[GPU 部署](gpu-bridge.md) 第 4 节），在已开的 Claude 会话里 `/reload-plugins`。`tripo-local` 的工具列表运行时从桥上拉取：
+用现有的 VPS 安装器或 marketplace 更新插件（[GPU 部署](gpu-bridge.md) 第 4 节），在已开的 Claude 会话里 `/reload-plugins`。`tripo-local` 采用固定 4 工具静态 MCP schema（`tripo_tools`、`tripo_call`、`tripo_upload`、`tripo_download`），`tools/list` 离线确定，不因本机离线、冷启动或上游更新导致 Prompt Cache 失效；运行时通过 `tripo_tools` 按需获取桥上的工具目录与输入 schema，再通过 `tripo_call` 调用以下工具（旧会话缓存的直调工具名仍兼容转发）：
 
 | 工具 | 作用 |
 | --- | --- |

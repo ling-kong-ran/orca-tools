@@ -113,7 +113,9 @@ class GitTests(unittest.TestCase):
  def test_only_git_is_exposed_for_sync(self):
   from importlib.util import spec_from_file_location,module_from_spec
   spec=spec_from_file_location('test_git_client',pathlib.Path(__file__).parent/'plugin/client.py');m=module_from_spec(spec);spec.loader.exec_module(m)
-  names={t['name'] for t in m.GODOT_TOOLS};self.assertIn('project_git',names);self.assertFalse(names&{'sync_project','upload_project_file','apply_project_sync'})
+  names={t['name'] for t in m.TOOLS};self.assertIn('project_git',names)
+  all_names={t['name'] for _,ts,_ in m.NAMESPACES.values() for t in ts}
+  self.assertFalse(all_names&{'sync_project','upload_project_file','apply_project_sync'})
   config={'data_dir':str(self.root/'service'),'native':{'git_only_sync':True,'projects':[dict(self.project,name='Fixture',godot_subdir='client')]}}
   control=NativeControl(config)
   with self.assertRaisesRegex(ValueError,'uses Git'):control.sync_plan({'project_id':'fixture','files':[]})
@@ -137,9 +139,9 @@ class GitTests(unittest.TestCase):
    def ready(self,engine):return True
    def require(self,engine):pass
   control=NativeControl({'data_dir':str(self.root/'render-service'),'native':{'projects':[project]}},guard=Ready())
+  control.capacity.probe=lambda:4
   def capture(job,*args):
    self.assertEqual((self.mirror/'scene.txt').read_text(),'latest before render');self.assertTrue((self.mirror/'client/main.tscn').is_file());job['result']={'captured':True}
-  control.capacity.probe=lambda:4
   control.run_godot=capture
   job=control.queue({'project_id':'fixture','engine':'godot','operation':'capture','arguments':{'scene':'main.tscn'},'request_id':uuid.uuid4().hex})
   deadline=time.monotonic()+20
@@ -151,9 +153,9 @@ class GitTests(unittest.TestCase):
    def ready(self,engine):return True
    def require(self,engine):pass
   control=NativeControl({'data_dir':str(self.root/'failed-service'),'native':{'projects':[project]}},guard=Ready())
+  control.capacity.probe=lambda:4
   job={'id':uuid.uuid4().hex,'project_id':'fixture','engine':'blender','operation':'execute_code',
        'arguments':{'code':'result=1'},'status':'queued','artifacts':[]}
-  control.capacity.probe=lambda:4
   control.jobs[job['id']]=job
   with patch('native_git.ProjectGit.pull',side_effect=ValueError('private host detail')),patch.object(control,'run_blender') as blender:
    with self.assertLogs(level='ERROR'):control.run(job)

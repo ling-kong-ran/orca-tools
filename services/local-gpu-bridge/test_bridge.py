@@ -73,11 +73,15 @@ class Tests(unittest.TestCase):
             self.assertTrue(self.client.call('unity_recover',args)['restarted'])
             recover.assert_called_once_with(**args)
     def test_archive_schema_dispatch_and_vroid_existing_git(self):
-        for tools in (client_module.GODOT_TOOLS,client_module.BLENDER_TOOLS,client_module.UNITY_TOOLS,client_module.VROID_TOOLS):
+        all_names=[]
+        for tools in (client_module.TOOLS,client_module.GODOT_TOOLS,client_module.BLENDER_TOOLS,client_module.UNITY_TOOLS,client_module.VROID_TOOLS,client_module.TRIPO_TOOLS):
             names=[t['name'] for t in tools]
             self.assertEqual(len(names),len(set(names)))
-            for name in ('extract_project_archive','project_git','native_job_status','wait_native_job'):
-                self.assertIn(name,names)
+            all_names.extend(names)
+        self.assertEqual(len(all_names),len(set(all_names)))
+        shared=[t['name'] for t in client_module.TOOLS]
+        for name in ('extract_project_archive','project_git','native_job_status','wait_native_job','session_workspace'):
+            self.assertIn(name,shared)
         args={'project_id':'test','archive_path':'assets.zip','destination':'art','request_id':'b'*32}
         with unittest.mock.patch.object(self.bridge.native,'extract_project_archive',return_value={'id':'a'*32,'status':'queued'}) as extract:
             result=self.client.call('extract_project_archive',args)
@@ -248,6 +252,40 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(lines),4);self.assertEqual(len(lines[1]['result']['tools']),len(client_module.TOOLS))
         self.assertFalse(lines[2]['result']['isError']);self.assertTrue(lines[3]['result']['isError'])
         self.assertNotIn(self.config['token'],result.stdout+result.stderr)
+    def test_mcp_schemas_are_static_deduplicated_and_backwards_compatible(self):
+        class OfflineClient:
+            def request(self,*args,**kwargs): raise AssertionError('tools/list must not hit the network')
+            def call(self,*args,**kwargs): raise AssertionError('tools/list must not invoke tools')
+        server_names=[]
+        seen_tools=set()
+        for ns in client_module.NAMESPACES:
+            msgs=[{'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':'2025-03-26'}},
+                  {'jsonrpc':'2.0','id':2,'method':'tools/list'},
+                  {'jsonrpc':'2.0','id':3,'method':'tools/list'}]
+            incoming=type('Input',(),{'buffer':io.BytesIO(('\n'.join(json.dumps(m) for m in msgs)+'\n').encode())})()
+            output=io.StringIO()
+            with unittest.mock.patch.object(client_module.sys,'stdin',incoming),unittest.mock.patch.object(client_module.sys,'stdout',output):
+                client_module.serve(OfflineClient(),namespace=ns)
+            replies={r['id']:r['result'] for r in map(json.loads,output.getvalue().splitlines())}
+            server_names.append(replies[1]['serverInfo']['name'])
+            first=json.dumps(replies[2],ensure_ascii=False)
+            second=json.dumps(replies[3],ensure_ascii=False)
+            self.assertEqual(first,second)
+            names=[t['name'] for t in replies[2]['tools']]
+            self.assertFalse(seen_tools & set(names))
+            seen_tools.update(names)
+        self.assertEqual(len(server_names),len(set(server_names)))
+        # Legacy cached sessions calling shared native tools on an engine server still work.
+        fake=unittest.mock.Mock()
+        fake.call.return_value={'branch':'main'}
+        req={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'project_git','arguments':{'project_id':'fixture'}}}
+        incoming=type('Input',(),{'buffer':io.BytesIO((json.dumps(req)+'\n').encode())})()
+        output=io.StringIO()
+        with unittest.mock.patch.object(client_module.sys,'stdin',incoming),unittest.mock.patch.object(client_module.sys,'stdout',output):
+            client_module.serve(fake,namespace='godot')
+        reply=json.loads(output.getvalue())['result']
+        self.assertFalse(reply['isError'])
+        fake.call.assert_called_once_with('project_git',{'project_id':'fixture'})
     def test_invalid_graph_and_endpoint(self):
         with self.assertRaises(ValueError):validate_workflow({'id':'test','prompt':{'nodes':[]}})
         invalid=copy.deepcopy(self.workflow);invalid['parameters']['bad']={'node':'2','input':'images','type':'string'}

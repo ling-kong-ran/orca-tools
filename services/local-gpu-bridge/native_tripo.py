@@ -529,13 +529,17 @@ class TripoControl:
     def tools(self):
         # The list is cached so a VPS session started during a sign-in still sees every tool.
         cache = self.runtime_dir / 'tools.json'
+        def normalize(items):
+            cleaned = [english_tool(t) for t in items if isinstance(t, dict) and t.get('name') not in HIDDEN]
+            cleaned.sort(key=lambda t: str(t.get('name', '')))
+            return cleaned
         try:
             self.ensure_started()
-            tools = [english_tool(t) for t in self._send('tools/list').get('tools', []) if t.get('name') not in HIDDEN]
+            tools = normalize(self._send('tools/list').get('tools', []))
             from native_control import atomic
             atomic(cache,tools)
         except ValueError:
-            try: tools = [english_tool(t) for t in json.loads(cache.read_text(encoding='utf-8')) if t.get('name') not in HIDDEN]
+            try: tools = normalize(json.loads(cache.read_text(encoding='utf-8')))
             except (OSError, ValueError): raise ValueError('Tripo Studio is not available on the GPU computer yet.') from None
         return {'tools': tools,
                 'paths': 'Local files are tripo:inputs/<name> handles from the upload tool; results come back as tripo:archive/... or tripo:assets/... handles for the download tool.'}

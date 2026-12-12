@@ -3,7 +3,7 @@ name: vroid
 description: Create and edit local VRoid Studio characters through the project-scoped vroid-local MCP tools, inspect model previews, save .vroid projects and export VRM avatars.
 ---
 
-Use vroid-local, not shell or raw TCP. Start with vroid_tools and local_projects. The managed Studio instance starts on first operation; its first bootstrap can take several minutes. Network isolation must be ready.
+Use vroid-local, not shell or raw TCP. Shared native tools (`local_projects`, `local_status`, `session_workspace`, `project_git`, `download_project_file`) live on `local-gpu`. Start with `vroid_tools` and `local_projects`. The managed Studio instance starts on first operation; its first bootstrap can take several minutes. Network isolation must be ready.
 
 Do not confuse editor startup with model readiness. A successful state reply has editor_connected=true. phase=awaiting_model, in_edit=false and model_ready=false mean Studio is already running at the model selection screen: call create or open immediately, according to the user's intended character. Waiting cannot open a model. phase=loading_model/updating_model means a character operation is in progress; phase=editing means it is ready. status only describes the command queue. Never start a two-minute background wait just because there is no open character.
 

@@ -3,7 +3,7 @@ name: unity
 description: Operate an approved Unity project on the private GPU worker through the unified toolkit.
 ---
 
-Development stays on the VPS. Commit and push there, then use `project_git` to update the approved local render mirror. Do not assume any local drive letter or request arbitrary local directories.
+Development stays on the VPS. Commit and push there, then use `project_git` (on `local-gpu`, along with `local_projects`, `local_status`, `session_workspace` and `download_project_file`) to update the approved local render mirror. Do not assume any local drive letter or request arbitrary local directories.
 
 1. Read `local_projects` and `local_status`. Unity and its dedicated CLI must be installed, licensed locally, and network isolation ready.
 2. Call `unity_start` with the approved project ID. Initial import/compilation can take time. It starts only the managed Editor, with graphics enabled; it cannot activate licenses or accept software terms.

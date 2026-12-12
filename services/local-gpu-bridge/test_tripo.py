@@ -420,14 +420,34 @@ r.authenticated=false;await assert.rejects(()=>r.run(1),TripoError);
         self.assertFalse(self.control.login_active()); self.assertFalse(self.control.login_lock().exists())
 
     def test_vps_client_lists_only_tripo_tools(self):
+        import io
         sys.path.insert(0, str(pathlib.Path(__file__).parent / 'plugin'))
         import client
+        self.assertEqual([t['name'] for t in client.TRIPO_TOOLS], ['tripo_tools', 'tripo_call', 'tripo_upload', 'tripo_download'])
         fake = unittest.mock.Mock()
-        fake.request.return_value = {'tools': [{'name': 'tripo_get_status'}, {'name': 'run_workflow'}, {'name': 'tripo_upload'}, 'bad']}
-        names = [t['name'] for t in client.Client.tripo_tools(fake)]
-        self.assertEqual(names, ['tripo_upload', 'tripo_download', 'tripo_get_status'])
+        fake.request.return_value = {'tools': [{'name': 'tripo_start_workflow'}, {'name': 'tripo_get_status'}, {'name': 'run_workflow'}, {'name': 'tripo_upload'}, {'name': 'tripo_call'}, 'bad']}
+        catalog = client.Client.tripo_catalog(fake)
+        self.assertEqual([t['name'] for t in catalog['tools']], ['tripo_get_status', 'tripo_start_workflow'])
+        self.assertEqual([t['name'] for t in client.Client.tripo_tools(fake)], ['tripo_upload', 'tripo_download', 'tripo_get_status', 'tripo_start_workflow'])
         fake.request.side_effect = ValueError('offline')
         self.assertEqual([t['name'] for t in client.Client.tripo_tools(fake)], ['tripo_upload', 'tripo_download'])
+        # Static tripo_call and legacy direct tripo_* calls both forward to /v1/tripo/call.
+        real = client.Client.__new__(client.Client)
+        real.request = unittest.mock.Mock(return_value={'content': [{'type': 'text', 'text': '{"ok":true}'}], 'isError': False})
+        messages = [
+            {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': 'tripo_call', 'arguments': {'name': 'tripo_get_status', 'arguments': {}}}},
+            {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call', 'params': {'name': 'tripo_get_status', 'arguments': {}}},
+            {'jsonrpc': '2.0', 'id': 3, 'method': 'tools/call', 'params': {'name': 'tripo_call', 'arguments': {'name': 'tripo_call', 'arguments': {}}}},
+        ]
+        incoming = type('Input', (), {'buffer': io.BytesIO(('\n'.join(json.dumps(m) for m in messages) + '\n').encode())})()
+        output = io.StringIO()
+        with unittest.mock.patch.object(client.sys, 'stdin', incoming), unittest.mock.patch.object(client.sys, 'stdout', output):
+            client.serve(real, namespace='tripo')
+        replies = {r['id']: r['result'] for r in map(json.loads, output.getvalue().splitlines())}
+        self.assertFalse(replies[1]['isError'])
+        self.assertFalse(replies[2]['isError'])
+        self.assertTrue(replies[3]['isError'])
+        self.assertEqual(real.request.call_count, 2)
 
 
 if __name__ == '__main__':
