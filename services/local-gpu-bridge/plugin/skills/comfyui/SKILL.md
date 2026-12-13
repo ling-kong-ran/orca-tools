@@ -4,6 +4,7 @@ description: Run approved ComfyUI workflows on the user's local GPU computer, in
 ---
 
 Use the local-gpu MCP tools for local GPU work. Start with gpu_status and list_workflows.
+Use list_workflows(name=workflow_id) to inspect parameters for the chosen workflow. Use query for a shortlist. list_jobs returns ten summaries by default. Request job_status for one result.
 The local computer, Tailscale, bridge and ComfyUI must be running. If unavailable, report which prerequisite failed; do not install another ComfyUI on the VPS.
 
 1. Select an available workflow from list_workflows. Saved workflows in the configured local ComfyUI directory appear automatically; no manual API export/import is needed for supported editor graphs, including nested subgraphs. Its parameters are the only inputs that can change. Read required_parameters: upload and provide those assets before submitting. If unavailable, report unavailable_reason; do not guess or rewrite the graph. Unsupported custom frontend widgets can still be imported in API format on the local computer. The remote plugin cannot change workflow files or directory settings.

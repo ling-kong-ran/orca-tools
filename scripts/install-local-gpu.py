@@ -97,6 +97,8 @@ def install(settings_file, start=True, startup=True):
     for original, target in copies:
         if original != target:
             shutil.copy2(original, target)
+    (root / 'app/plugin').mkdir(exist_ok=True)
+    shutil.copy2(SOURCE / 'plugin/tailnet.py', root / 'app/plugin/tailnet.py')
     for name in FILES:
         shutil.copy2(SOURCE / name, root / 'app' / name)
     config_file.write_text(json.dumps(config, indent=2), encoding='utf-8')

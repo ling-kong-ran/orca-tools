@@ -10,7 +10,7 @@ class DeployControl {
   for(const config of [path.join(local,'OrcaDeploy','launcher.json'),path.join(local,'LocalGpuBridge','launcher.json')]){
    try{const value=JSON.parse(fs.readFileSync(config,'utf8').replace(/^\uFEFF/,''));const exe=value.python||value.pythonw?.replace(/pythonw\.exe$/i,'python.exe');if(exe&&fs.existsSync(exe))return exe;}catch{}
   }
-  for(const exe of ['python.exe','python']){
+  for(const exe of (process.platform==='win32'?['python.exe','python']:['python3','python'])){
    try{const version=cp.spawnSync(exe,['-c','import sys;print(sys.executable);assert sys.version_info>=(3,10)'],{encoding:'utf8',timeout:5000,windowsHide:true,env:this.runtime.childEnv});if(version.status===0)return version.stdout.trim();}catch{}
   }
   throw Error('部署中心需要 Python 3.10+。新机器可运行包含独立运行时的 Orca Deploy 安装包，不需要 Codex。');

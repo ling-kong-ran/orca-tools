@@ -19,6 +19,19 @@ class FakeAdapter:
     def upload(self,name,content):return {'reference':'local-gpu-bridge/'+name,'bytes':len(content)}
 
 class Tests(unittest.TestCase):
+    def test_compact_catalogs_and_paged_jobs(self):
+        workflow = {'id':'render','name':'Render','available':True,'parameters':{'text':{'default':'large'*400}}}
+        with unittest.mock.patch.object(self.client,'request',return_value={'workflows':[workflow]}):
+            self.assertNotIn('parameters',self.client.call('list_workflows',{})['workflows'][0])
+            self.assertEqual(self.client.call('list_workflows',{'name':'render'})['workflows'],[workflow])
+        with unittest.mock.patch.object(self.client,'tripo_catalog',return_value={'tools':[{'name':'tripo_job','inputSchema':{}}]}):
+            self.assertEqual(self.client.call('tripo_tools',{})['tools'],['tripo_job'])
+            self.assertIn('inputSchema',self.client.call('tripo_tools',{'name':'tripo_job'})['tools'][0])
+        jobs=[{'id':str(i),'status':'ready','artifacts':['example']} for i in range(20)]
+        with unittest.mock.patch.object(self.client,'request',return_value={'jobs':jobs}):
+            self.assertEqual(len(self.client.call('list_jobs',{})['jobs']),10)
+            self.assertEqual(self.client.call('list_jobs',{'offset':19,'full':True})['jobs'],jobs[-1:])
+
     def test_unity_catalog_projects_names_search_and_exact_schema(self):
         entries = [
             {'name':'console.get','description':'Read compiler warnings','inputSchema':{'type':'object'}},
@@ -96,8 +109,12 @@ class Tests(unittest.TestCase):
         self.bridge.native.capacity.probe=lambda:4
         self.server=Server(('127.0.0.1',0),make_handler(self.bridge));threading.Thread(target=self.server.serve_forever,daemon=True).start()
         self.url='http://127.0.0.1:'+str(self.server.server_port)
-        self.client_config=self.root/'client.json';self.client_config.write_text(json.dumps({'url':self.url,'token':self.config['token']}))
+        self.client_config=self.root/'client.json';self.client_config.write_text(json.dumps({'url':'http://100.64.0.10:'+str(self.server.server_port),'token':self.config['token']}))
+        for fixture in (unittest.mock.patch('bridge.tailnet.accepts',return_value=True),
+                        unittest.mock.patch.object(client_module.tailnet,'connect',side_effect=lambda host,port,timeout:socket.create_connection(('127.0.0.1',port),timeout))):
+            fixture.start(); self.addCleanup(fixture.stop)
         self.client=client_module.Client(self.client_config)
+        self.client.require_private_metadata=False
     def tearDown(self):self.server.shutdown();self.server.server_close();self.temp.cleanup()
     def submit(self):return self.client.call('run_workflow',{'workflow_id':'connection-test','parameters':{'color':123},'request_id':'b'*32})
     def test_blender_task_tools_use_authenticated_routes_and_filter_results(self):
@@ -211,6 +228,7 @@ class Tests(unittest.TestCase):
         first=self.client.call('session_workspace',{})['project_id']
         self.assertEqual(self.client.call('session_workspace',{})['project_id'],first)
         other=client_module.Client(self.client_config)
+        other.require_private_metadata=False
         self.assertNotEqual(other.call('session_workspace',{})['project_id'],first)
         workspace=self.client.call('session_workspace',{'new':True})['project_id']
         self.assertNotEqual(first,workspace)
@@ -247,7 +265,10 @@ class Tests(unittest.TestCase):
                   {'jsonrpc':'2.0','id':2,'method':'tools/list'},
                   {'jsonrpc':'2.0','id':3,'method':'tools/call','params':{'name':'gpu_status','arguments':{}}},
                   {'jsonrpc':'2.0','id':4,'method':'tools/call','params':{'name':'run_workflow','arguments':{'workflow_id':'connection-test','unexpected':'x'}}}]
-        result=subprocess.run([sys.executable,str(pathlib.Path(__file__).parent/'plugin/client.py'),'--config',str(self.client_config)],input='\n'.join(json.dumps(m) for m in messages)+'\n',capture_output=True,text=True,timeout=15)
+        fixture = ("import sys,socket;sys.path.insert(0,sys.argv.pop(1));import client;"
+                   "client.tailnet.connect=lambda host,port,timeout:socket.create_connection(('127.0.0.1',port),timeout);"
+                   "client.Client.privacy_check=lambda self:None;client.main()")
+        result=subprocess.run([sys.executable,'-c',fixture,str(pathlib.Path(__file__).parent/'plugin'),'--config',str(self.client_config)],input='\n'.join(json.dumps(m) for m in messages)+'\n',capture_output=True,text=True,timeout=15)
         self.assertEqual(result.returncode,0,result.stderr);lines=sorted((json.loads(line) for line in result.stdout.splitlines()),key=lambda reply:reply['id'])
         self.assertEqual(len(lines),4);self.assertEqual(len(lines[1]['result']['tools']),len(client_module.TOOLS))
         self.assertFalse(lines[2]['result']['isError']);self.assertTrue(lines[3]['result']['isError'])
@@ -298,7 +319,9 @@ class Tests(unittest.TestCase):
         self.assertNotIn('devices',encoded);self.assertNotIn('test GPU',encoded);self.assertNotIn('vram',encoded)
     def test_privacy_guard_fails_closed(self):
         self.client.require_private_metadata=True
-        with unittest.mock.patch.object(client_module.socket,'AF_UNIX',1,create=True), unittest.mock.patch.object(client_module.socket,'socket') as factory:
+        with unittest.mock.patch.object(client_module.socket,'AF_UNIX',1,create=True), unittest.mock.patch.object(client_module.socket,'socket') as factory, \
+             unittest.mock.patch.object(client_module.os,'geteuid',return_value=1001,create=True), \
+             unittest.mock.patch.object(client_module.os,'getgroups',return_value=[],create=True):
             factory.return_value.connect.side_effect=PermissionError()
             self.client.privacy_check()
             factory.return_value.connect.side_effect=None

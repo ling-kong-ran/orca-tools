@@ -1,51 +1,48 @@
-# Orca Tools
+# MCP Harbor
 
-用于 Orca 远程开发的个人工具集合：在远程服务器管理 Claude 账号，将文件下载到 Windows，以及让远程 Claude 调用 Windows 上的 ComfyUI、Godot、Blender、VRoid Studio 和 Tripo Studio。
+[![三平台 CI](https://github.com/ling-kong-ran/mcp-harbor/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ling-kong-ran/mcp-harbor/actions/workflows/ci.yml)
 
-项目是独立的社区工具，使用 Orca 的本地运行时接口；不是 Orca 官方插件库。部分接口依赖 Orca 版本，升级后应先运行检查。仓库只保存源码、示例配置和部署文档，不保存登录态、密钥、真实连接配置或项目素材。
+在 Windows、macOS 或 Linux 上运行本地 MCP 服务，让 Linux VPS 上的 Claude Code 通过 **Tailscale 私网**调用你选定的工具。MCP Harbor 提供桌面端和本机 Web 管理页，两者都可以独立于 Orca 使用。
+
+## 下载桌面版
+
+打开 [GitHub Actions 构建记录](https://github.com/ling-kong-ran/mcp-harbor/actions/workflows/ci.yml?query=branch%3Amain)，选择最近一次通过的 main 构建，在页面下方的 **Artifacts** 下载对应文件。下载需要登录 GitHub。先解压 GitHub 提供的外层 ZIP，再解压内部应用包，保留整个目录。
+
+| 平台 | 构建产物 | 启动方式 |
+| --- | --- | --- |
+| Windows x64 | MCP-Harbor-Windows-X64 | 双击 `MCP Harbor.exe` |
+| macOS Apple Silicon | MCP-Harbor-macOS-ARM64 | 将 `MCP Harbor.app` 拖入「应用程序」后打开 |
+| Linux x64 | MCP-Harbor-Linux-X64 | 解开 tar.gz，在应用目录运行 `./"MCP Harbor"` |
+| 任意平台的 Web 版 | MCP-Harbor-Web | 需要 Python 3.10+，见下方启动说明 |
+
+桌面包包含 Python、Qt 和 SSH 依赖，需自行准备本机 MCP 服务及 Tailscale。CI 构建未经开发者证书签名或 Apple 公证，系统可能拦截。Linux 使用 Ubuntu 24.04 构建，需要图形会话和中文字体。
+
+## 第一次连接
+
+1. 在「服务与工具」选择可信的可执行程序，例如 Python 解释器。参数框每行填写一个参数，第一行可以是 MCP 服务脚本的绝对路径。点击「连接服务」读取工具列表。
+2. 默认关闭全部工具。先在「脱敏预览」比较摘要和正文，再查看各工具的参数结构，仅为必要工具选择「仅摘要」并应用权限。需要读取正文时才选择「过滤后正文」。默认正文预算为 4096 字节，界面展示字节变化，实际 token 数由模型决定。
+3. 两端登录同一 Tailscale 网络。从「一键部署」选择 VPS 的私网 IPv4，填写 SSH 管理员和新运行账号，通过可信渠道核对 SSH 指纹后确认。安装器会创建专用 Linux 普通用户，检查 sudo、额外用户组和 Tailscale 操作员权限，限制管理套接字访问并验证回连。权限检查失败会停止部署。
+4. 在 VPS 管理终端运行生成的命令并完成 Claude Code 登录。保留桌面端运行，关闭或断开服务会停止监听。下次连接需要重新授权工具。
+
+**隐私边界**　远程接口仅绑定 Tailscale IPv4，校验对端和令牌。客户端需要知道服务端私网 IP。工具名称、参数及获准的结果仍可见，正文过滤无法保证移除所有敏感信息。请勿开放任意命令、读文件或网络诊断工具。详见[部署条件、系统改动及隐私边界](docs/private-mcp.md)。
+
+## 一键检测和安装 Orca 插件
+
+启动支持插件系统的 Orca（Toolkit 要求 `>=1.4.337`），打开 MCP Harbor 的「Orca 插件」。应用自动检测本机 CLI、已安装版本和内置插件权限。自定义安装路径可手动选择 Orca 的 CLI。点击「安装插件」或「升级插件」，核对内容指纹和本机代码执行权限后确认，完成后自动复查版本。开发版和更高版本会保留。禁用或待重新授权时，请在 Orca 的插件设置中处理。
+
+内置插件为社区维护的 [Orca Toolkit](plugins/toolkit/)，继续使用 `local-tools.toolkit` 标识。桌面端安装的是插件，Orca 主程序需提前安装。三平台 CI 使用模拟 CLI 验证安装流程，不覆盖所有 Orca 发行版和旧版 Windows 专用模块。
+
+## Web 版
+
+Windows、macOS、Linux 可直接使用 Python 3.10+ 启动，无需 Orca。首次在仓库根目录执行 `python app.py --setup`，macOS 和 Linux 可用 `python3`。这会打开本机管理页和离线示例。接入实际 stdio 服务请运行 `python app.py -- 你的启动命令 参数`。
+
+在「一键部署」中核实 SSH 指纹后，助手在 Linux VPS 上创建受限用户、检查系统及 Tailscale 权限、安装 Claude Code 和 MCP 适配器，并验证私网回连。服务默认拒绝所有工具，按需开放摘要或脱敏正文。远程 MCP 仅限 Tailscale。详见 [部署、权限与隐私边界](docs/private-mcp.md)。
+
+## 可选的 Orca 与 Windows GPU 工具集
 
 **新手先看：[Claude Code 远程开发图文教程](docs/claude-code-guide.md)**，包含 Tailscale、VPS Orca 服务、工具集部署、日常使用、Git/GPU 流程和排错速查。
 
 **新机器部署：[部署中心与独立安装助手](docs/deployment-center.md)**。Toolkit 1.4 系列新增统一部署入口，也可运行不依赖 Codex 的 Windows 独立包，或导出 Agent 部署包。当前为预览版；Git 加强隔离尚需系统权限与 Orca 会话兼容验收，不迁移现有项目。
-
-## 新用户：clone 后如何开始
-
-下面的命令在 **Windows 本机的 PowerShell** 中执行，不是在 VPS 上执行。源码启动需要 Git 和 Python **3.10+**；不需要预装 Codex、Orca 或 Node 才能打开部署向导。VPS 当前支持 **Ubuntu 22.04/24.04、Debian 12，x64、systemd**。
-
-### 1. 下载源码，打开部署向导
-
-先在准备存放源码的目录打开 PowerShell；希望放在非系统盘，就先进入那个盘上的目录。执行：
-
-```powershell
-git clone https://github.com/ling-kong-ran/orca-tools.git
-cd orca-tools
-
-python -m pip install -r services/deploy/requirements.txt
-python services/deploy/deploy.py serve --open
-```
-
-最后一条命令会启动本机安装助手并打开网页。**使用期间保留这个 PowerShell 窗口**；浏览器没有自动打开时，复制终端输出的 `http://127.0.0.1:端口/` 地址打开。停止本机助手用 `Ctrl+C`，再次运行最后一条命令即可继续查看已保存的部署任务。
-
-如果提示找不到 `git` 或 `python`，先安装对应软件并重新打开 PowerShell。有 `py` 命令的机器也可把两条 `python` 命令统一替换为 `py -3`。如果源码中没有 `services/deploy/deploy.py`，说明当前分支或版本尚未包含部署中心，应先核对版本。
-
-### 2. 按网页顺序完成部署
-
-1. **选方案**：只使用远程 Claude 选“远程开发”；需要本机截图、渲染等能力再选 GPU 方案。填写普通运行用户名和本机安装目录。
-2. **准备私网**：两端安装、登录 Tailscale，确认连通。全新 VPS 没有 Tailscale/Python 时，展开网页“全新 VPS 尚未安装 Tailscale？”的引导，在厂商控制台完成前置安装与授权。
-3. **连接 VPS**：填写 VPS 的 Tailscale 私网 IPv4、SSH 用户及端口，保存计划。通过厂商控制台等可信渠道核对 SSH 主机指纹，再输入本次认证信息；不要把密码发给 Agent。
-4. **检查并安装**：先运行环境检查，阅读变更清单并确认，再安装缺失的依赖、普通运行用户、Claude Code 和 **VPS 上的 Orca**。已有服务、账号、项目和活动任务保留，不自动重启。
-5. **完成 Windows 准备**：在“组件安装”中点“准备 Windows Tailscale / Orca / Toolkit”。缺少 Tailscale 或 Orca 时，按提示完成官方安装后重试；Toolkit 文件导入后，在 Orca 的 **Settings → Plugins** 刷新列表、审核并启用。
-6. **注册与授权账号**：先准备“**指纹浏览器独立配置 → VPS 代理出口 → Claude 官方网站**”，本人核实实际出口后完成注册/登录。然后用同一浏览器配置完成 VPS 普通用户发起的 `account add` 授权；具体操作见[注册与登录步骤](docs/deployment-center.md#注册与登录指纹浏览器使用-vps-出口)。当前助手不自动部署代理或配置指纹浏览器；浏览器代理、Tailscale 与安装助手的 SSH 连接分别核实。
-7. **配对并自启**：按“账号授权”生成的交接步骤，在 Windows Orca 添加 VPS。首次配对完成并结束首次前台启动后，再配置常驻服务；已有正式服务直接复用。
-8. **验收**：运行服务器验收，并在 Windows 验证实际 Orca 项目/终端请求；在所选账号启动一次 Claude。GPU 方案还需按 [GPU 部署文档](docs/gpu-bridge.md) 完成配置，实测截图和产物回传。
-
-官方账号注册、登录、验证码、条款、设备授权及插件审核由本人完成。**安装成功、浏览器登录成功、VPS 账号授权成功和远程连接成功需要分别确认。**详细步骤与失败后续跑见[部署中心教程](docs/deployment-center.md)。
-
-### 3. 日常从哪里打开
-
-Toolkit 启用后，按 **Ctrl+Alt+T** 打开统一管理页，进入 **部署中心**；Accounts、Downloads、Projects、Workflows 也在同一页面。已有 Toolkit 的用户直接使用这个入口，无需重复安装。
-
-不想配置 Python 的用户，可以使用随版本提供的 **Orca Deploy Windows 独立安装包**：解压到具体目录后双击 `Start-OrcaDeploy.cmd`，进入相同向导，不需要 clone 或预装 Python。部署包格式和使用说明见[独立安装助手](docs/deployment-center.md)。
 
 ## 一个插件，三个业务模块
 
@@ -65,7 +62,7 @@ Toolkit 统一管理模块入口、连接配置、启用状态与启动。账号
 
 - [可选旧账号面板/CLI](tools/account-switcher/)：Linux 普通用户服务；新版 Toolkit 直接调用远程 RPC，无需部署该面板。
 - [Local GPU Bridge](services/local-gpu-bridge/)：Windows GPU 执行服务与 Linux Claude MCP 插件。
-- [Claude Desktop GPU 接入](docs/claude-desktop-gpu.md)：Windows 官方桌面应用使用六组 GPU MCP 工具，支持 Tailscale 或独立凭据保护的私有 VM 网关。
+- [Claude Desktop GPU 接入](docs/claude-desktop-gpu.md)：Windows 官方桌面应用使用六组 GPU MCP 工具，只允许 Tailscale 对端。
 - [VRoid Studio](docs/vroid.md)：角色预设、脸型体型、颜色、镜头、模型预览和项目保存。
 - [Tripo Studio](docs/tripo.md)：用自己的 Studio 会员账号（国内站或国际站）图生/文生 3D、重拓扑、贴图、绑骨和动画；账号只留在本机。
 - [Unity](docs/unity.md)：本机 Unity LTS 编辑器与官方 CLI/Pipeline 接入同一工具集，VPS 开发、本机运行与视口截图。
@@ -73,16 +70,16 @@ Toolkit 统一管理模块入口、连接配置、启用状态与启动。账号
 - [登录助手](tools/orca-startup/)：等待 Orca 打开，自动激活用户已审核启用的 Toolkit。
 - [运维说明](docs/operations.md)：自启、备份、升级和移除。
 
-## 环境与兼容性
+## 旧版 Windows 工具集的环境与兼容性
 
 - Windows 10/11；Linux VPS（systemd 用户服务用于账号面板）。
-- Orca 桌面及远程运行时已连接。Toolkit 要求 Orca `>=1.4.237`。内部 RPC、安装器和 CLI 命令可能随版本变化。
+- Orca 桌面及远程运行时已连接。Toolkit 要求 Orca `>=1.4.337`。内部 RPC、安装器和 CLI 命令可能随版本变化。
 - Windows Python **3.10+**、Node.js **18+**、Git；Linux Python **3.10+**，GPU MCP 另需已登录的 Claude Code。
 - 本机与 VPS 已登录同一个获授权的 Tailscale 网络。服务绑定私网/回环，不开公网端口。
 - GPU 功能还需本机 ComfyUI/Godot/Blender；工具不会自动下载模型、渲染器或运行不明安装包。
-- 当前版本：Orca Toolkit **1.4.1**、Local GPU Bridge/MCP **1.9.2**。旧独立插件已合并为 Toolkit 内部模块。
+- 当前版本：Orca Toolkit **1.4.3**、Local GPU Bridge/MCP **1.12.0**。旧独立插件已合并为 Toolkit 内部模块。
 
-## 数据与执行边界
+## GPU 工作流的数据与执行边界
 
 GPU 通道使用 Tailscale 加密传输、Bearer token 与来源地址白名单；管理页只绑定 `127.0.0.1`。标准远程结果过滤硬件、网络身份、本机路径和原始日志。执行 GDScript/Python 的项目必须可信：它们仍具有本机用户权限；文本过滤不能保证抵御恶意代码编码或嵌入数据。参见 [隐私与架构](docs/architecture.md)。
 
@@ -90,10 +87,22 @@ GPU 通道使用 Tailscale 加密传输、Bearer token 与来源地址白名单�
 
 ## 本地验证
 
+桌面源码建议使用 Python 3.12 和 Node.js 22。激活独立虚拟环境后，在仓库根目录运行以下命令。macOS 和 Linux 可用 `python3`。
+
+```sh
+python -m pip install -r desktop/requirements.txt
+python desktop/harbor.py
+python scripts/ci.py
+python scripts/build-desktop.py
+```
+
+[CI 工作流](.github/workflows/ci.yml) 在三个系统上运行源码检查、网关与插件测试、桌面启动测试和原生打包，再启动打包后的程序做离线验证。Windows 另跑完整 GPU 测试，Linux 另跑 Git Broker 集成测试。桌面包输出到 `dist/harbor/`，Web 包输出到 `dist/mcp-harbor-web.zip`。
+
 在仓库根目录运行（Windows PowerShell 示例）：
 
 ```powershell
 python scripts/check.py
+python services/mcp-gateway/test_gateway.py
 python scripts/test_install.py
 python tools/account-switcher/test_panel.py
 Push-Location services/local-gpu-bridge

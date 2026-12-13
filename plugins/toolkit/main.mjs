@@ -4,11 +4,11 @@ import hub from './server.cjs';
 
 let service;
 export default async function activate(api) {
-  const runtime=runtimeModule.windowsRuntime();
+  const runtime=runtimeModule.platformRuntime();
   service=await hub.startServer({runtime,dataDir:path.join(runtime.local,'OrcaTools'),
     async onComplete(job){try{await api.host.call('notifications.show',{title:'Download complete',body:job.name+' · SHA-256 verified'});}catch{}}});
   const open=async(url,args={})=>{
-    if(args.openBrowser!==false)await runtimeModule.launch(runtime.browser,['url.dll,FileProtocolHandler',url],runtime.childEnv);
+    if(args.openBrowser!==false)await runtimeModule.launch(runtime.browser,[...runtime.browserArgs,url],runtime.childEnv);
     return {url,ready:true};
   };
   api.commands.register('toolkit.open',args=>open(service.url,args));

@@ -4,7 +4,7 @@ Orca 里只保留一个 **Orca Toolkit** 插件；业务拆为 Accounts、Downlo
 
 ## 新安装
 
-1. Windows 安装 Node18+，打开已连接远程主机的 Orca（>=1.4.237）。
+1. Windows 安装 Node18+，打开已连接远程主机的 Orca（>=1.4.337）。
 2. Orca 设置 → Plugins → 导入本仓库 `plugins/toolkit` 目录，审核并启用。也可运行 `node plugins/toolkit/Install.cjs`；辅助安装器依赖 Orca 内部结构，失败时用 UI 导入。
 3. 用 **Toolkit: Open Manager** 或 **Ctrl+Alt+T** 打开 `http://127.0.0.1:18774/`。
 4. Module settings 中填 Accounts/Downloads 各自的远程 environment；Downloads 再填私网IP、SSH用户/端口。Accounts 通过已有配对的 Orca 连接访问远程账号，无需 worktree。

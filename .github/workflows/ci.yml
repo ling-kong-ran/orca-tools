@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: desktop/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Linux Qt libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 fonts-noto-cjk
+      - run: python -m pip install -r desktop/requirements.txt
+      - name: Check sources, run tests and package Web
+        run: python scripts/ci.py
+      - name: Build desktop and test bundled application
+        run: python scripts/build-desktop.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MCP-Harbor-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            dist/harbor/*.zip
+            dist/harbor/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: MCP-Harbor-Web
+          path: dist/mcp-harbor-web.zip
+          if-no-files-found: error
+          compression-level: 0

@@ -6,6 +6,7 @@ from workflow_library import WorkflowLibrary
 from native_control import NativeControl
 from native_tripo import TripoControl
 from remote_privacy import remote_json
+from plugin import tailnet
 from job_reuse import latest_attempt, attempt_fields
 
 SLUG = re.compile(r'^[a-z0-9][a-z0-9_-]{0,63}$')
@@ -416,19 +417,28 @@ def make_handler(bridge):
         def setup(self):
             super().setup(); self.connection.settimeout(90)
         def log_message(self, fmt, *args): pass  # No tokens, prompts or filenames in request logs.
+        def send_response(self, code, message=None):
+            self.send_response_only(code, message)
+        def send_error(self, code, message=None, explain=None):
+            self.close_connection = True
+            self.send_response_only(code)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
         def send_json(self, status, value):
             if getattr(self, 'reply_started', False): self.close_connection = True; return
-            self.reply_started = True
             route = urllib.parse.urlsplit(self.path).path
             value = remote_json(value, resources=route.startswith('/v1/tripo/'), omit_images=route == '/v1/unity/call')
-            data = json.dumps(value, ensure_ascii=False).encode()
+            data = json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode()
+            self.reply_started = True
             self.send_response(status); self.send_header('Content-Type', 'application/json; charset=utf-8')
             self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff'); self.end_headers(); self.wfile.write(data)
         def authorized(self):
             expected = 'Bearer ' + bridge.config['token']
-            return (self.client_address[0] in bridge.config['allowed_peers'] and not self.headers.get('Origin') and
-                    hmac.compare_digest(self.headers.get('Authorization', '').encode(), expected.encode()))
+            return (self.client_address[0] in bridge.config['allowed_peers'] and 'Origin' not in self.headers and
+                    len(self.headers.get_all('Authorization', [])) == 1 and
+                    hmac.compare_digest(self.headers.get('Authorization', '').encode(), expected.encode()) and
+                    tailnet.accepts(self.connection.getsockname()[0], self.client_address[0]))
         def body(self):
             if self.headers.get('Transfer-Encoding'): raise ValueError('Chunked uploads are not supported.')
             size = int(self.headers.get('Content-Length', '0'))
@@ -562,8 +572,10 @@ def main():
     parser = argparse.ArgumentParser(); parser.add_argument('--config', required=True); args = parser.parse_args()
     config = json.loads(pathlib.Path(args.config).read_text(encoding='utf-8'))
     config['_config_file']=str(pathlib.Path(args.config).resolve())
-    import ipaddress
-    if ipaddress.ip_address(config['listen']) not in ipaddress.ip_network('100.64.0.0/10') and config['listen'] != '127.0.0.1': raise ValueError('Only loopback or Tailscale listen addresses are supported.')
+    tailnet.address(config['listen'])
+    peers = config.get('allowed_peers')
+    if not isinstance(peers, list) or not peers or any(tailnet.address(ip) == config['listen'] for ip in peers):
+        raise ValueError('Configure distinct Tailscale peers.')
     if len(config['token']) < 32: raise ValueError('Bridge token must have at least 32 characters.')
     root = pathlib.Path(config['data_dir']); root.mkdir(parents=True, exist_ok=True)
     acquire_instance_lock(root)

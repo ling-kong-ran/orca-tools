@@ -5,13 +5,13 @@ const cp = require('node:child_process');
 const zlib = require('node:zlib');
 const {promisify} = require('node:util');
 const execFile = promisify(cp.execFile);
-const {windowsRuntime}=require('./runtime.cjs');
+const {platformRuntime}=require('./runtime.cjs');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 class SshTransport {
   constructor({dataDir, cli, runtime, environment, sshHost, sshUser = 'workspace', sshPort = 22}) {
     Object.assign(this, {dataDir, cli, environment, sshHost, sshUser, sshPort});
-    this.runtime=runtime||windowsRuntime();
+    this.runtime=runtime||platformRuntime();
   }
   async orca(args) {
     let stdout;

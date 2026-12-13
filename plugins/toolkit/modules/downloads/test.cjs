@@ -3,7 +3,19 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cryp
 const {DownloadManager,Semaphore,safeName,chunkSize}=require('./engine.cjs');
 const {startServer}=require('./server.cjs');
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-test('Orca filtered worker environment resolves CLI and Windows tools',async()=>{
+test('macOS and Linux workers resolve the host CLI and native browser',t=>{
+ const {platformRuntime}=require('./runtime.cjs');
+ t.mock.method(fs,'existsSync',file=>file==='/Applications/Orca.app/Contents/Resources/bin/orca'||file==='/opt/orca/resources/bin/orca');
+ const mac=platformRuntime({},'/Applications/Orca.app/Contents/MacOS/Orca','/Users/example','darwin');
+ assert.equal(mac.browser,'/usr/bin/open');
+ assert.equal(mac.childEnv.ORCA_USER_DATA_PATH,'/Users/example/Library/Application Support/orca');
+ const linux=platformRuntime({XDG_CONFIG_HOME:'/config',NODE_CHANNEL_FD:'6'},'/opt/orca/orca','/home/example','linux');
+ assert.equal(linux.browser,'xdg-open');
+ assert.equal(linux.childEnv.ORCA_USER_DATA_PATH,'/config/orca');
+ assert.equal(linux.childEnv.NODE_CHANNEL_FD,undefined);
+});
+test('Orca filtered worker environment resolves CLI and Windows tools',async t=>{
+ if(process.platform!=='win32'||!fs.existsSync(path.join(os.homedir(),'AppData','Local','Programs','orca','resources','bin','orca.exe')))return t.skip('Requires a local Windows Orca installation');
  const {windowsRuntime,launch}=require('./runtime.cjs');
  const allowed=['PATH','HOME','USERPROFILE','LANG','LC_ALL','LC_CTYPE','TZ','TMPDIR','TEMP','TMP','SYSTEMROOT','SYSTEMDRIVE','WINDIR','COMSPEC','PATHEXT','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS'];
  const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>allowed.some(name=>name.toUpperCase()===key.toUpperCase())));

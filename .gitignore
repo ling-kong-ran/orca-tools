@@ -24,3 +24,5 @@ dist/orca-deploy*/
 plugins/toolkit/modules/deploy-runtime/dependencies/
 services/deploy/dependencies/
 .DS_Store
+.build/harbor/
+dist/harbor/

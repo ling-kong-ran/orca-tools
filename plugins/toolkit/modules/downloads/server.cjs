@@ -2,7 +2,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto');
 const {DownloadManager}=require('./engine.cjs');
-const {windowsRuntime,launch}=require('./runtime.cjs');
+const {platformRuntime,launch}=require('./runtime.cjs');
 
 async function startServer(options) {
   const manager=new DownloadManager(options),token=crypto.randomBytes(32).toString('hex');
@@ -31,7 +31,7 @@ async function startServer(options) {
       if(req.url==='/api/pause-all'){await manager.pauseAll();return send(200,{ok:true});}
       if(req.url==='/api/open-folder'){
         const job=manager.jobs.get(body.id);if(!job)throw Error('Download not found');
-        const runtime=options.runtime||windowsRuntime();
+        const runtime=options.runtime||platformRuntime();
         await launch(runtime.explorer,[path.dirname(job.destination)],runtime.childEnv);
         return send(200,{ok:true});
       }

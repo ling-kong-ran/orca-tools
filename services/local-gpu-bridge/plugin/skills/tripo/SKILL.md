@@ -10,7 +10,7 @@ Use tripo-local, not a browser, shell or direct calls to Tripo web endpoints. Th
 Start with `tripo_call(name="tripo_get_status")`. `session.authenticated=false` means the user has to sign in once on the PC with `scripts/tripo-login.py`; tell them, do not retry in a loop. Account tools (set or clear the account, open the gallery) are not exposed here on purpose.
 
 Workflow:
-1. Call `tripo_tools` to inspect available Studio tools and schemas, then `tripo_call(name="tripo_get_workflow_capabilities")` to get every operation's JSON Schema, produced results and whether it may spend credits.
+1. Use `tripo_tools(query=...)` to find names, then `tripo_tools(name=...)` for one schema. Inspect `tripo_call(name="tripo_get_workflow_capabilities")` before starting a workflow to check operation requirements and credit use.
 2. Local inputs: first `tripo_upload(path=absolute VPS file)`. It returns `tripo:inputs/<name>`; put that string where a step wants `image_path`, `front`/`left`/`back`/`right`, `reference_images`, `model_path` or `render_image_path`.
 3. `tripo_call(name="tripo_start_workflow", arguments={name, steps})` only validates and queues, then returns `workflow_id` at once. Chain steps with the result types listed in the capabilities (`asset_id`, `project_id`).
 4. Poll `tripo_call(name="tripo_get_workflow", arguments={workflow_id})` with reasonable delays (30-60 s for models); `tripo_get_workflow_log` explains failures. Results name files as `tripo:archive/...` or `tripo:assets/...`; fetch them with `tripo_download(path, destination_dir=absolute VPS folder)`.

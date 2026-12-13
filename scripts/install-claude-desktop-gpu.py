@@ -70,6 +70,7 @@ def main():
         prepared.append((target, merged_config(current, root, Path(sys.executable))))
     if args.source_client.resolve() != (root/'client.py').resolve():
         shutil.copyfile(args.source_client, root/'client.py')
+        shutil.copyfile(args.source_client.with_name('tailnet.py'), root/'tailnet.py')
     (root/'client.json').write_text(json.dumps(config, indent=2)+'\n', encoding='utf-8')
     for target, value in prepared:
         target.parent.mkdir(parents=True, exist_ok=True)

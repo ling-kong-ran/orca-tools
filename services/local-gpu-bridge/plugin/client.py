@@ -1,6 +1,8 @@
 """MCP stdio client, runs on the VPS. Never logs the bridge credential."""
 import argparse, base64, hashlib, ipaddress, json, os, pathlib, re, socket, sys, time, urllib.error, urllib.parse, urllib.request, uuid, concurrent.futures
 from datetime import datetime, timezone, timedelta
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import tailnet
 
 
 def receiver_filename(name):
@@ -66,12 +68,14 @@ def tool(name, description, properties=None, required=None, readonly=True):
             'annotations': {'readOnlyHint': readonly, 'destructiveHint': False, 'openWorldHint': False}}
 
 STR = {'type': 'string'}
+CATALOG_ARGS = {'name': STR, 'query': STR, 'full': {'type':'boolean'}}
 COMFYUI_TOOLS = [
     tool('gpu_status', 'Check worker availability and queue counts without returning host, IP, hardware or version info.'),
-    tool('list_workflows', 'List approved and auto-discovered ComfyUI workflows with availability, required assets and parameter bounds.'),
+    tool('list_workflows', 'List workflow IDs and availability. Filter by query, name for exact ID and parameters, or full=true.', CATALOG_ARGS),
     tool('run_workflow', 'Queue one approved ComfyUI workflow; returns job_id immediately. Reuse request_id on uncertain submissions.',
          {'workflow_id': STR, 'project_id':STR, 'parameters': {'type': 'object'}, 'request_id': {'type': 'string', 'pattern': '^[a-f0-9]{32}$'}}, ['workflow_id'], False),
-    tool('list_jobs', 'List the last 100 bridge workflow jobs.'),
+    tool('list_jobs', 'Recent job summaries (10 by default, at most 100). Use job_status for details.',
+         {'offset':{'type':'integer','minimum':0,'maximum':99}, 'limit':{'type':'integer','minimum':1,'maximum':100},'full':{'type':'boolean'}}),
     tool('job_status', 'Refresh a ComfyUI bridge job and list its artifacts.', {'job_id': STR}, ['job_id']),
     tool('cancel_pending_job', 'Cancel a queued bridge job without interrupting running jobs.', {'job_id': STR}, ['job_id'], False),
     tool('upload_input', 'Upload an image, audio, video or 3D file (<=32 MB) from an absolute VPS path to ComfyUI input.', {'path': STR}, ['path'], False),
@@ -130,7 +134,7 @@ TRIPO_FILE_TOOLS = [
          {'path':STR,'destination_dir':STR},['path','destination_dir'],False),
 ]
 TRIPO_TOOLS = [
-    tool('tripo_tools','List available Tripo Studio workflow, model and image tools with their input schemas.'),
+    tool('tripo_tools','List Tripo tool names. Use query to search, name for one schema, or full=true.', CATALOG_ARGS),
     tool('tripo_call','Invoke a Tripo Studio tool discovered via tripo_tools. Pass tripo:inputs/... handles for local inputs.',
          {'name':STR,'arguments':{'type':'object'}},['name'],False),
 ] + TRIPO_FILE_TOOLS
@@ -211,19 +215,19 @@ class Client:
         parsed = urllib.parse.urlsplit(config['url'])
         try: host = ipaddress.ip_address(parsed.hostname)
         except ValueError: raise ValueError('Bridge endpoint must use a literal Tailscale IP.') from None
-        private_networks = ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')
-        pinned_private = (config.get('private_network_peer') == str(host) and
-                          any(host in ipaddress.ip_network(net) for net in private_networks))
-        if parsed.scheme not in ('http', 'https') or (host not in ipaddress.ip_network('100.64.0.0/10') and not host.is_loopback and not pinned_private) or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in ('','/'):
-            raise ValueError('Bridge endpoint must be a loopback/Tailscale URL without credentials or a path.')
+        tailnet.address(str(host))
+        if parsed.scheme != 'http' or '@' in parsed.netloc or parsed.query or parsed.fragment or parsed.path not in ('','/') or parsed.port == 0:
+            raise ValueError('Use an HTTP endpoint on the Tailscale interface without credentials or a path.')
         if not isinstance(config.get('token'), str) or len(config['token']) < 32: raise ValueError('Invalid bridge credential.')
         self.workspace_session = uuid.uuid4().hex
         self.workspace_id = None
         self.base = config['url'].rstrip('/'); self.token = config['token']
-        self.require_private_metadata = config.get('require_private_tailnet_metadata', False)
-        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoCredentialRedirect())
+        self.require_private_metadata = sys.platform == 'linux' or config.get('require_private_tailnet_metadata', False)
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), tailnet.Handler(), NoCredentialRedirect())
     def privacy_check(self):
         if not self.require_private_metadata: return
+        if sys.platform == 'linux' and (os.geteuid() == 0 or set(os.getgroups()) - {os.getgid()}):
+            raise ValueError('Use a dedicated unprivileged Linux account with no supplementary groups.')
         probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             probe.connect('/run/tailscale/tailscaled.sock')
@@ -309,7 +313,7 @@ class Client:
             else: raise ValueError('No unused output filename is available.')
             return download_receipt(target, size, digest.hexdigest())
         finally: partial.unlink(missing_ok=True)
-    def unity_catalog(self, args):
+    def catalog(self, args, source, field='tools', key='name'):
         query = args.get('query', '').strip()
         name = args.get('name')
         full = args.get('full', False)
@@ -317,20 +321,24 @@ class Client:
             raise ValueError('Choose one of query, name, or full.')
         if name is not None and not name.strip():
             raise ValueError('Specify an exact operation name.')
-        catalog = self.request('/v1/unity/tools', {'project_id': args['project_id']})
+        catalog = source()
         if full:
             return catalog
-        entries = catalog['tools']
+        entries = catalog[field]
         if name is not None:
-            matches = [entry for entry in entries if entry['name'] == name]
+            matches = [entry for entry in entries if entry[key] == name]
         else:
             terms = query.casefold().split()
             matches = []
             for entry in entries:
-                searchable = (entry['name'] + ' ' + entry.get('description', '')).casefold()
+                searchable = ' '.join(str(entry.get(k, '')) for k in ('id','name','description')).casefold()
                 if all(term in searchable for term in terms):
-                    matches.append(entry['name'])
-        return {**catalog, 'tools': matches}
+                    matches.append(entry[key] if field == 'tools' else
+                                   {k:entry[k] for k in ('id','name','available') if k in entry})
+        return {**catalog, field: matches}
+
+    def unity_catalog(self, args):
+        return self.catalog(args, lambda: self.request('/v1/unity/tools', {'project_id': args['project_id']}))
 
     def call(self, name, args):
         if name=='session_workspace' and args.get('new') is True:
@@ -350,7 +358,7 @@ class Client:
         if name=='unity_tools':return self.unity_catalog(args)
         if name in ('unity_start','unity_stop','unity_call'):
             return self.request('/v1/unity/'+name[6:],args)
-        if name=='tripo_tools':return self.tripo_catalog()
+        if name=='tripo_tools':return self.catalog(args, self.tripo_catalog)
         if name=='tripo_call':
             target = args['name']
             if not isinstance(target, str) or not target.startswith('tripo_') or target in TRIPO_STATIC_NAMES:
@@ -390,8 +398,17 @@ class Client:
             try:return self.request('/v1/native/jobs',body)
             except ValueError as e:raise ValueError(str(e)+' request_id='+body['request_id']) from None
         if name == 'gpu_status': return self.request('/v1/status')
-        if name == 'list_workflows': return self.request('/v1/workflows')
-        if name == 'list_jobs': return self.request('/v1/jobs')
+        if name == 'list_workflows':
+            return self.catalog(args, lambda: self.request('/v1/workflows'), 'workflows', 'id')
+        if name == 'list_jobs':
+            offset, limit = args.get('offset', 0), args.get('limit', 100 if args.get('full') else 10)
+            if not 0 <= offset <= 99 or not 1 <= limit <= 100:
+                raise ValueError('Invalid job range.')
+            jobs = self.request('/v1/jobs')['jobs']
+            page = jobs[offset:offset+limit]
+            if not args.get('full'):
+                page = [{k:j[k] for k in ('id','workflow_id','status') if k in j} for j in page]
+            return {'jobs':page, 'total':len(jobs)}
         if name == 'run_workflow':
             args = dict(args); args.setdefault('parameters', {}); args.setdefault('request_id', uuid.uuid4().hex)
             try: return self.request('/v1/jobs', args)
@@ -498,7 +515,7 @@ def serve(client,tools=None,namespace=None):
 
     def reply(message):
         with writes:
-            print(json.dumps(message,ensure_ascii=False),flush=True)
+            print(json.dumps(message,ensure_ascii=False,separators=(',',':')),flush=True)
 
     def handle(raw):
         request = None
@@ -532,9 +549,10 @@ def serve(client,tools=None,namespace=None):
                     else:
                         check_args(definition,args)
                         value = client.call(definition['name'],args)
-                        result = value if definition['name'] in ('vroid_operation','tripo_call') else {'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False)}], 'isError':False}
+                        result = value if definition['name'] in ('vroid_operation','tripo_call') else {'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False,separators=(',',':'))}], 'isError':False}
                 except Exception as error:
-                    result = {'content':[{'type':'text','text':str(error)[:2400]}], 'isError':True}
+                    detail = str(error)[:1200] if isinstance(error, ValueError) else 'Tool failed. Check the local service before retrying.'
+                    result = {'content':[{'type':'text','text':detail}], 'isError':True}
             else:
                 reply({'jsonrpc':'2.0','id':ident,'error':{'code':-32601,'message':'Method not found'}}); return
             reply({'jsonrpc':'2.0','id':ident,'result':result})

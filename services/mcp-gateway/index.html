@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCP Harbor · 本机控制台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#162d34;font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+header{background:#102e36;color:white}.bar,main{max-width:1120px;margin:auto;padding:0 28px}
+.bar,.row,nav,.logo{display:flex;align-items:center;gap:12px}.bar,.row{justify-content:space-between}.bar{height:68px}
+.logo{font-size:19px;font-weight:650;letter-spacing:.2px}.logo svg{width:32px;height:34px}.tag{background:#e2f4ec;color:#126c51;padding:5px 11px;font-size:12px;border-radius:20px}
+header .tag{background:#204750;color:#b4efda}.sub,small{color:#577079}small{display:block;font-size:13px}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-.5px}h2{font-size:18px}main{padding-top:32px;padding-bottom:70px}
+nav{border-bottom:1px solid #d2dee0;gap:24px;margin:18px 0 22px}nav button{color:#52666d;background:none;border-radius:0;padding:12px 2px;border-bottom:3px solid transparent}
+nav button[aria-selected=true]{color:#00705a;border-color:#008469}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:#eaf0f1;padding:10px 17px;font-weight:600;border-radius:8px}
+button:hover{filter:brightness(.94)}button:disabled{opacity:.55;cursor:wait}button.primary{background:#00765d;color:white}button:focus-visible,input:focus,select:focus,textarea:focus{outline:3px solid #84d9c3;outline-offset:1px}
+.card{border:1px solid #d9e3e5;border-radius:14px;background:white;padding:23px;box-shadow:0 2px 4px #15383b04}
+.grid,.metrics,.fields{display:grid;gap:18px;align-items:start}.grid{grid-template-columns:1.7fr 1fr}.metrics{grid-template-columns:repeat(3,1fr);margin-bottom:20px}.fields{grid-template-columns:1fr 1fr;margin:14px 0}
+strong{font-size:28px;display:block;font-weight:600;font-variant-numeric:tabular-nums}label{display:block;font-weight:550}input,select,textarea{background:white;max-width:100%;padding:9px 11px;border:1px solid #ccd9dc;border-radius:7px}
+input:not([type=checkbox]),label select,textarea{display:block;width:100%;margin-top:5px}input[type=checkbox]{accent-color:#00765d}
+textarea,code,pre{font:13px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}textarea{min-height:255px;resize:vertical}
+pre,.note{border-radius:9px;background:#eff6f5;padding:13px 15px;margin:14px 0}.note{color:#365c58}.tool{padding:14px 0;border-top:1px solid #e4ebec}.tool code{font-weight:bold}.tool select{flex:none}.stack>*+*{margin-top:16px}
+#tools{max-height:430px;overflow:auto}#notice{margin:14px 0;color:#9c4226;font-weight:600}#notice:empty{display:none}.flag{font-size:12px;letter-spacing:1px;color:#267c69;font-weight:650}details summary{cursor:pointer}#output{min-height:255px;background:#132f37;color:#bcf3dd}#save{width:100%}
+@media(max-width:760px){.grid,.fields{grid-template-columns:1fr}.bar,main{padding-left:16px;padding-right:16px}.row{flex-wrap:wrap}.metrics{gap:6px}.card{padding:15px}.metrics .card{padding:10px}.metrics small{font-size:11px}strong{font-size:21px}nav{gap:17px}.logo{font-size:17px}h1{font-size:24px}}
+</style></head><body>
+<header><div class="bar"><div class="logo"><svg viewBox="0 0 36 38" fill="none" stroke="#7de1c1" stroke-width="2.4"><path d="M18 3 32 9v10q-1 10-14 16Q5 29 4 19V9Z"/><path d="m11 19 5 5 10-12"/></svg>MCP Harbor</div><span class="tag">● 仅本机管理</span></div></header>
+<main>
+<div class="row"><div><h1>远程工具访问</h1><p class="sub">选择 Claude 可以调用的工具，以及允许离开本机的内容。</p></div><button id="refresh">刷新状态</button></div>
+<nav><button data-tab="access" aria-selected="true">工具权限</button><button data-tab="deploy">一键部署</button><button data-tab="preview">脱敏预览</button></nav>
+<div id="notice" role="status"></div>
+<section id="access">
+<div class="metrics">
+<div class="card"><small>已开放 / 已发现</small><strong id="total">—</strong><small>未开放的工具不可调用</small></div>
+<div class="card"><small>工具列表 · 字节</small><strong id="size">—</strong><small id="original">等待本机数据</small></div>
+<div class="card"><small>调用结果 · 节省字节</small><strong id="saved">—</strong><small id="calls">本次会话</small></div>
+</div>
+<div class="grid"><div class="card stack"><div class="row"><h2>本机工具</h2><button id="deny">全部关闭</button></div>
+<small id="source"></small><div id="tools"></div>
+<small>展开名称可查看即将发送的参数结构。工具说明、默认值、示例和上游通知不会转发。</small></div>
+<div class="card stack"><div class="row"><h2>返回策略</h2><span class="tag">默认关闭</span></div>
+<label>单次正文上限（字节）<select id="budget"><option>1024</option><option>2048</option><option selected>4096</option><option>8192</option><option>16384</option></select></label>
+<p><b>仅摘要</b><small>只返回指定的状态值、计数和任务标识。超出上限时也退回摘要。</small></p>
+<p><b>过滤后正文</b><small>过滤常见网络、设备和凭据信息。只对可信工具开启，任意文本仍可能包含隐私。</small></p>
+<button id="save" class="primary">应用本次会话的权限</button>
+<small id="connection"></small><small>重启后需重新授权。修改后请在 Claude 中重新连接 MCP。字节数为 JSON 实测值，非计费 token。</small>
+</div></div></section>
+<section id="deploy" hidden>
+<div class="grid"><div class="card stack">
+<div class="flag">TAILSCALE · SSH</div><h2>部署到 Linux VPS</h2>
+<small id="network"></small>
+<div class="fields"><label>目标节点<select id="peer"></select></label><label>SSH 端口<input type="number" id="port" value="22" min="1" max="65535"></label>
+<label>管理账号<input id="admin" value="root"></label><label>新建运行账号<input id="worker" value="mcpworker"></label></div>
+<button id="probe">读取 SSH 主机指纹</button>
+<pre id="fingerprint">请通过 VPS 控制台核对指纹</pre>
+<label>SSH 私钥路径（可选）<input id="key" autocomplete="off" placeholder="留空时尝试本机 SSH Agent 或默认密钥"></label>
+<div class="fields"><label>SSH 密码（可选）<input id="password" type="password" autocomplete="off"></label><label>密钥口令（可选）<input id="passphrase" type="password" autocomplete="off"></label></div>
+<label><input id="confirmed" type="checkbox"> 已核实指纹，批准右侧所列系统变更并替换当前接入节点。</label>
+<button id="install" class="primary">一键部署并检查权限</button>
+<pre id="result" role="status" hidden></pre></div>
+<div class="card stack"><h2>本次系统变更</h2>
+<p>1　创建独立普通用户和专用组，锁定密码。拒绝 root、附加组、sudo 权限或 Tailscale 操作员。</p>
+<p>2　必要时安装 acl，写入 systemd 配置，单独禁止该用户访问 Tailscale 管理接口，并以该用户验证。</p>
+<p>3　安装远程 MCP 适配器和连接配置。缺少 Claude Code 时以普通用户运行官方安装程序。</p>
+<div class="note">只允许选定节点经 Tailscale 连接。凭据不会显示在工具结果中。需自行完成 Claude 登录。</div>
+<small>适用于已加入同一 Tailscale 网络的 Linux systemd 主机，需要 Python 3、curl、OpenSSH 及 root 或免交互 sudo。部署失败可能已完成部分步骤。</small>
+</div></div></section>
+<section id="preview" hidden><div class="grid"><div class="card stack"><h2>模拟工具结果</h2><small>仅在本机处理，使用示例数据即可。无需填写真实凭据。</small><textarea id="input" spellcheck="false"></textarea>
+<div class="row"><select id="mode"><option value="summary">仅摘要</option><option value="filtered">过滤后正文</option></select><button class="primary" id="run">查看输出</button></div></div>
+<div class="card"><h2>客户端可见正文</h2><pre id="output"></pre><small id="bytes"></small></div></div></section>
+</main>
+<script nonce="__TOKEN__">
+const $=id=>document.getElementById(id), token='__TOKEN__';
+let fp='',state;
+async function api(path,body={}){
+ const res=await fetch('/'+path,{method:'POST',headers:{'X-Session':token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const data=await res.json();if(!res.ok||data.error)throw Error(data.error||'请求未完成');return data;
+}
+function action(id,fn){$(id).onclick=async()=>{const b=$(id);b.disabled=true;$('notice').textContent='';try{await fn()}catch(e){$('notice').textContent=e.message}finally{b.disabled=false}}}
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{for(const a of document.querySelectorAll('[data-tab]')){a.setAttribute('aria-selected',a===b);$(a.dataset.tab).hidden=a!==b}$('notice').textContent=''};
+function render(d){
+ state=d;$('tools').replaceChildren();$('total').textContent=Object.keys(d.rules).length+' / '+(d.tools.length+d.blocked);
+ $('size').textContent=d.sent.toLocaleString();$('original').textContent='原始 '+d.raw.toLocaleString()+' 字节';
+ $('calls').textContent=d.calls+' 次调用 · 返回 '+d.after+' 字节';$('saved').textContent=(d.before-d.after).toLocaleString();
+ $('budget').value=d.budget;$('connection').textContent=d.peer?'已配置节点 '+d.peer+' · '+d.worker:'尚未部署远端，请前往「一键部署」。';
+ $('source').textContent=(d.sample?'当前为离线示例。接入实际工具请用 python app.py -- 命令 参数 启动。 ':'')+'已排除 '+d.blocked+' 个不兼容的工具。';
+ for(const t of d.tools){
+  const row=document.createElement('div');row.className='row tool';const details=document.createElement('details'),title=document.createElement('summary'),code=document.createElement('code'),p=document.createElement('pre');
+  code.textContent=t.name;title.append(code);p.textContent=JSON.stringify(t.inputSchema,null,2);details.append(title,p);
+  const select=document.createElement('select');select.dataset.name=t.name;select.setAttribute('aria-label',t.name);
+  for(const [key,label] of [['off','关闭'],['summary','仅摘要'],['filtered','过滤后正文']])select.add(new Option(label,key));
+  select.value=d.rules[t.name]||'off';row.append(details,select);$('tools').append(row)
+ }
+}
+async function refresh(){const d=await api('state');render(d);reset();
+ $('network').textContent=d.local?'本机私网地址 '+d.local:'未能验证 Tailscale，请检查登录状态和命令行工具。';
+ $('peer').replaceChildren(new Option('请选择私网节点',''));for(const p of d.peers)$('peer').add(new Option(p,p));
+ if(d.peer)$('peer').value=d.peer;
+}
+function reset(){fp='';$('confirmed').checked=false;$('fingerprint').textContent='请通过 VPS 控制台核对指纹'}
+for(const id of ['peer','port','admin','worker'])$(id).oninput=reset;
+function target(){return {peer:$('peer').value,admin:$('admin').value,worker:$('worker').value,port:Number($('port').value)}}
+action('probe',async()=>{reset();fp=(await api('probe',target())).fingerprint;$('fingerprint').textContent=fp});
+action('install',async()=>{
+ if(!fp||!$('confirmed').checked)throw Error('请先读取并核实指纹，批准系统变更。');
+ const body={...target(),fingerprint:fp,confirmed:true,password:$('password').value,key:$('key').value,passphrase:$('passphrase').value};
+ $('password').value='';$('passphrase').value='';reset();$('result').hidden=false;$('result').textContent='部署中，请勿重复提交…';
+ try{const d=await api('deploy',body);$('result').textContent='权限检查通过。在 VPS 上执行以下命令，按提示登录 Claude。\n'+d.command;await refresh()}
+ catch(e){$('result').textContent='部署未完成。'+e.message}
+});
+action('refresh',refresh);
+action('deny',async()=>{render({...state,...await api('rules',{rules:{},budget:state.budget})});$('notice').textContent='已关闭全部工具。'});
+action('save',async()=>{const rules=Object.fromEntries([...document.querySelectorAll('[data-name]')].filter(s=>s.value!=='off').map(s=>[s.dataset.name,s.value]));
+ render({...state,...await api('rules',{rules,budget:Number($('budget').value)})});$('notice').textContent='权限已生效。'});
+$('input').value=JSON.stringify({status:'ready',count:3,ip:'192.0.2.1',dnsServers:['resolver.example'],deviceName:'test-device',message:'Ready on worker.local'},null,2);
+action('run',async()=>{const raw=$('input').value;let result;try{result={structuredContent:JSON.parse(raw)}}catch{result={content:[{type:'text',text:raw}]}}
+ const value=await api('preview',{result,filtered:$('mode').value==='filtered'});const text=value.content[0].text;$('output').textContent=text;
+ $('bytes').textContent=new Blob([raw]).size+' → '+new Blob([text]).size+' 字节'});
+$('run').click();$('refresh').click();
+</script></body></html>

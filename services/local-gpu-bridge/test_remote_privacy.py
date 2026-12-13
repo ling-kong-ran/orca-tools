@@ -4,6 +4,18 @@ from remote_privacy import remote_json, remote_text
 
 
 class RemotePrivacyTests(unittest.TestCase):
+    def test_network_identity_redacted_in_keys_strings_and_embedded_json(self):
+        data = {'DNS_Servers': ['hidden-resolver'], 'physicalMemory': 519833,
+                'deviceName': 'private-device', 'networkInterfaces': ['adapter-secret'],
+                '10.2.3.4': 'canary', 'worker.tail.ts.net': 'canary',
+                'trace': 'DNS suffix: private.office\nnameserver secret.private\n[fe80::1%eth0]:403\n'
+                         '01:ab:cd:ef:00:01 https://private.office/info ::ffff:192.0.2.7\n'
+                         'Intel(R) Core(TM) i9-9880H\n/Users/secret/Desktop/input'}
+        body = json.dumps(remote_json({'content':[{'type':'text','text':json.dumps(data)}]}))
+        for needle in ('hidden-resolver','519833','private-device','adapter-secret','canary','private.office',
+                       'eth0','01:ab','192.0.2','fe80','9880H','secret'):
+            self.assertNotIn(needle,body)
+
     def test_unity_image_bytes_are_omitted_before_text_redaction(self):
         payload = 'A+/B' * 250_000
         reply = {'content':[{'type':'image','data':payload}, {'type':'text','text':
