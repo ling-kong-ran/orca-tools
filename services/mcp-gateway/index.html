@@ -1,134 +1,1726 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MCP Harbor · 本机控制台</title>
 <style>
-:root{color-scheme:dark;--bg:#0f1115;--side:#13161c;--panel:#181c24;--line:#292f3c;--text:#e6eaf2;--muted:#9aa8bd;--mint:#2dd4bf}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif;display:flex}
-aside{background:var(--side);border-right:1px solid var(--line);position:sticky;top:0;height:100vh;flex:0 0 216px;display:flex;flex-direction:column;padding:28px 16px}
-main{flex:1;margin:0 auto;max-width:1240px;padding:28px clamp(20px,3vw,45px) 60px;min-width:0}
-.logo,.row,.tag,nav button{display:flex;align-items:center;gap:11px}.logo{font-size:19px;font-weight:650}.logo svg{background:#18ac97;color:white;width:34px;height:34px;border-radius:9px;padding:5px}
-svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-nav{display:grid;gap:5px;margin:48px 0 auto}nav small{padding-left:15px;margin-bottom:6px}
-button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #343e4c;background:#202630;padding:8px 15px;font-weight:550;border-radius:7px;transition:background .14s}
-button:hover{background:#2a333f}button:disabled{opacity:.55;cursor:wait}button.primary{background:var(--mint);color:#061a18;border-color:transparent;font-weight:650}
-button.primary:hover{background:#5eead4}button:focus-visible,input:focus,select:focus,textarea:focus{outline:2px solid var(--mint);outline-offset:1px}
-nav button{background:transparent;border-color:transparent;border-left:2px solid transparent;color:#a3aec0;padding:10px 14px}
-nav button[aria-selected=true]{color:#54e3ce;background:#1a2b2e;border-left-color:var(--mint)}
-.row{justify-content:space-between}.tag,.flag{color:var(--mint);font-size:12px;font-weight:600;letter-spacing:.3px}
-#updates{margin:24px 0 12px;max-width:178px}
-.sub,small{color:var(--muted)}small{display:block;font-size:13px}h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:-.5px}h2{font-size:17px}.sub{font-size:13px;margin-top:5px}
-.card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:22px;min-width:0}
-.grid,.metrics,.fields{display:grid;gap:18px;align-items:start}.grid{grid-template-columns:1.55fr 1fr}.metrics{grid-template-columns:repeat(3,1fr);margin-bottom:20px}.fields{grid-template-columns:1fr 1fr;margin:14px 0}
-.metrics svg{float:right;color:var(--mint)}.metrics .card:nth-child(2) svg{color:#99b9ff}.metrics .card:last-child svg{color:#b49df9}
-strong{font-size:26px;display:block;font-weight:600;font-variant-numeric:tabular-nums;margin:5px 0}label{display:block;font-weight:500}
-input,select,textarea{background:#101319;max-width:100%;padding:9px 11px;border:1px solid #313947;border-radius:7px}
-input:not([type=checkbox]),label select,textarea{display:block;width:100%;margin-top:6px}input[type=checkbox]{accent-color:var(--mint)}
-textarea,code,pre{font:13px/1.65 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}textarea{min-height:255px;resize:vertical}
-pre,.note{border-radius:9px;background:#101319;padding:13px 15px;margin:14px 0}.note{color:#a0e2dc}.tool{padding:14px 0;border-top:1px solid var(--line)}.tool code{color:#a5c9ff}.tool select{flex:none}.stack>*+*{margin-top:16px}
-#tools{max-height:430px;overflow:auto}#notice{margin:14px 0;color:#ffc581;font-weight:550}#notice:empty{display:none}details summary{cursor:pointer}details{min-width:0}
-#output{min-height:255px;background:#111e20;color:#68e8d2;border:1px solid #214541}#save{width:100%}section{margin-top:24px}
-@media(max-width:950px){.grid,.fields{grid-template-columns:1fr}.metrics{gap:10px}.metrics .card{padding:14px}.metrics svg{display:none}}
-@media(max-width:760px){body{display:block}aside{position:static;height:auto;padding:16px;gap:14px}aside .tag,nav small,#updates{display:none}nav{margin:0;display:flex}nav button{padding:7px;font-size:13px;gap:5px}
-main{padding:16px}.row{flex-wrap:wrap}.metrics{gap:6px}.card{padding:15px}.metrics .card{padding:10px}.metrics small{font-size:11px}strong{font-size:20px}h1{font-size:22px}}
-</style></head><body>
-<aside>
-<div class="logo"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><path d="M12 8v13M7 11h10M3 13q1 8 9 8t9-8"/></svg>MCP Harbor</div>
-<nav><small>控制台</small>
-<button data-tab="access" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6h1m-1 11h1"/></svg>工具权限</button>
-<button data-tab="preview"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6"/></svg>脱敏预览</button>
-<button data-tab="deploy"><svg viewBox="0 0 24 24"><path d="M8 13q4-10 13-10 0 9-10 13zM11 8H6l-3 5h5m8 0v5l-5 3v-5M7 17l-4 4"/><circle cx="15.5" cy="8.5" r="1.4"/></svg>一键部署</button></nav>
-<small id="updates"></small><span class="tag"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6"/></svg>仅限 Tailscale</span>
-</aside>
+:root{
+  color-scheme:light;
+  --bg:#FAFBFD;
+  --surface:#FFFFFF;
+  --surface-soft:#F3F6FA;
+  --surface-hover:#F8FAFD;
+  --line:#E9EEF5;
+  --line-strong:#D5DFEC;
+  --text:#16202A;
+  --muted:#64748B;
+  --muted-light:#8B9AB0;
+  --accent:#1D63ED;
+  --accent-hover:#1653CE;
+  --accent-soft:#EEF4FF;
+  --accent-line:#C9DDFE;
+  --teal:#0F766E;
+  --teal-soft:#ECFDF7;
+  --teal-line:#BCEAD9;
+  --amber:#B45309;
+  --amber-soft:#FFF9EB;
+  --amber-line:#F7DF9D;
+  --danger:#B42318;
+  --danger-soft:#FEF3F2;
+  --danger-line:#FECDCA;
+  --shadow-xs:0 1px 2px rgba(22,32,42,.04);
+  --shadow-sm:0 2px 8px rgba(22,32,42,.045),0 1px 2px rgba(22,32,42,.03);
+  --shadow-pill:0 1px 3px rgba(22,32,42,.08),0 1px 1px rgba(22,32,42,.04);
+  --radius-lg:16px;
+  --radius-md:12px;
+  --radius-sm:9px;
+  --font-sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-mono:"Cascadia Code","JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+
+*{box-sizing:border-box}
+html{background:var(--bg);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{
+  margin:0;
+  min-height:100vh;
+  background:
+    radial-gradient(960px 340px at 50% -110px,rgba(29,99,237,.055),transparent 68%),
+    var(--bg);
+  color:var(--text);
+  font:14px/1.65 var(--font-sans);
+  overflow-x:clip;
+}
+
+svg{
+  width:16px;
+  height:16px;
+  stroke:currentColor;
+  fill:none;
+  stroke-width:1.75;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  flex:none;
+}
+
+button,input,select,textarea{font:inherit;color:inherit}
+
+button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  cursor:pointer;
+  border:1px solid var(--line-strong);
+  background:var(--surface);
+  color:var(--text);
+  padding:8px 14px;
+  border-radius:var(--radius-sm);
+  font-size:13.5px;
+  font-weight:550;
+  line-height:1.25;
+  box-shadow:var(--shadow-xs);
+  transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease,transform .1s ease;
+}
+button:hover:not(:disabled){background:var(--surface-hover);border-color:#C2CFE0}
+button:active:not(:disabled){transform:translateY(.5px)}
+button:disabled{opacity:.52;cursor:wait}
+button.primary{
+  background:var(--accent);
+  border-color:var(--accent);
+  color:#FFFFFF;
+  font-weight:600;
+  box-shadow:0 1px 2px rgba(29,99,237,.22),inset 0 1px 0 rgba(255,255,255,.16);
+}
+button.primary:hover:not(:disabled){
+  background:var(--accent-hover);
+  border-color:var(--accent-hover);
+  box-shadow:0 3px 10px rgba(29,99,237,.24);
+}
+button.ghost{
+  background:transparent;
+  border-color:transparent;
+  box-shadow:none;
+  color:var(--muted);
+  padding:7px 11px;
+}
+button.ghost:hover:not(:disabled){
+  background:var(--surface-soft);
+  color:var(--text);
+  border-color:transparent;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
+input,select,textarea{
+  background:var(--surface);
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+  padding:9px 12px;
+  max-width:100%;
+  font-size:13.5px;
+  transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease;
+}
+input:hover,select:hover,textarea:hover{border-color:#BFCDE0}
+input:focus,select:focus,textarea:focus{
+  outline:none;
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(29,99,237,.12);
+}
+input:not([type=checkbox]),
+label select,
+textarea{
+  display:block;
+  width:100%;
+  margin-top:6px;
+}
+input[type=checkbox]{
+  width:16px;
+  height:16px;
+  margin:2px 0 0;
+  flex:none;
+  accent-color:var(--accent);
+  cursor:pointer;
+}
+select{
+  appearance:none;
+  padding-right:32px;
+  background-image:linear-gradient(45deg,transparent 50%,#64748b 50%),linear-gradient(135deg,#64748b 50%,transparent 50%);
+  background-size:5px 5px;
+  background-repeat:no-repeat;
+  background-position:right 15px center,right 10px center;
+  cursor:pointer;
+}
+
+code,pre,textarea{
+  font-family:var(--font-mono);
+  font-size:12.75px;
+  line-height:1.62;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+pre{margin:0}
+h1,h2,h3,p{margin:0}
+
+.sr-only{
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+  border:0;
+}
+
+/* Top Navigation Bar */
+.topbar{
+  position:sticky;
+  top:0;
+  z-index:30;
+  background:rgba(250,251,253,.86);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.topbar-inner{
+  max-width:960px;
+  margin:0 auto;
+  padding:12px 24px;
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  gap:16px;
+}
+
+.brand{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  min-width:0;
+}
+.brand-mark{
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  background:linear-gradient(155deg,#2B73F5 0%,#1653D3 100%);
+  color:#FFFFFF;
+  display:grid;
+  place-items:center;
+  box-shadow:0 2px 8px rgba(29,99,237,.24),inset 0 1px 0 rgba(255,255,255,.28);
+  flex:none;
+}
+.brand-mark svg{width:20px;height:20px;stroke-width:1.85}
+.brand-text{display:flex;align-items:baseline;gap:8px;min-width:0}
+.brand-name{
+  font-size:15.5px;
+  font-weight:700;
+  letter-spacing:-.02em;
+  color:var(--text);
+  white-space:nowrap;
+}
+.brand-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  font-size:11.5px;
+  font-weight:550;
+  color:var(--accent);
+  background:var(--accent-soft);
+  border:1px solid var(--accent-line);
+  padding:2px 8px;
+  border-radius:999px;
+  white-space:nowrap;
+}
+.brand-pill::before{
+  content:"";
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:var(--accent);
+  box-shadow:0 0 0 2px rgba(29,99,237,.18);
+}
+
+.nav{
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  padding:4px;
+  border-radius:11px;
+  background:var(--surface-soft);
+  border:1px solid var(--line);
+}
+.nav button{
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  color:var(--muted);
+  padding:6px 14px;
+  border-radius:8px;
+  font-size:13.5px;
+  font-weight:550;
+  white-space:nowrap;
+}
+.nav button svg{width:15px;height:15px;opacity:.75}
+.nav button:hover:not([aria-selected="true"]){color:var(--text);background:rgba(255,255,255,.55)}
+.nav button[aria-selected="true"]{
+  background:var(--surface);
+  color:var(--text);
+  font-weight:600;
+  box-shadow:var(--shadow-pill);
+}
+.nav button[aria-selected="true"] svg{color:var(--accent);opacity:1}
+
+.topbar-meta{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:10px;
+  min-width:0;
+}
+#updates{
+  font-size:12px;
+  color:var(--muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:165px;
+}
+#updates:empty{display:none}
+#refresh{
+  padding:7px 12px;
+  font-size:13px;
+  border-radius:8px;
+}
+#refresh svg{width:14px;height:14px;color:var(--muted)}
+#refresh:hover:not(:disabled) svg{color:var(--accent)}
+
+/* Centered Single-Column Main Container */
+main{
+  max-width:960px;
+  margin:0 auto;
+  padding:28px 24px 72px;
+}
+
+/* Hero Strip with Harbor Line-Art */
+.hero{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+  padding:4px 2px 22px;
+}
+.hero-copy{min-width:0}
+.hero-kicker{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+  font-weight:550;
+  color:var(--muted);
+  letter-spacing:.02em;
+  margin-bottom:6px;
+}
+.hero-kicker span{
+  width:14px;
+  height:1px;
+  background:var(--line-strong);
+  display:inline-block;
+}
+#heading{
+  font-size:26px;
+  font-weight:700;
+  letter-spacing:-.025em;
+  line-height:1.25;
+  color:var(--text);
+}
+#subheading{
+  margin-top:5px;
+  font-size:13.5px;
+  color:var(--muted);
+}
+
+.harbor-art{
+  flex:none;
+  width:214px;
+  height:72px;
+  display:block;
+  color:var(--accent);
+  user-select:none;
+  pointer-events:none;
+}
+
+/* Status Notice */
+#notice{
+  margin:0 0 18px;
+  padding:11px 15px;
+  border-radius:var(--radius-md);
+  font-size:13.5px;
+  font-weight:550;
+  border:1px solid var(--amber-line);
+  background:var(--amber-soft);
+  color:var(--amber);
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+#notice[data-tone="ok"]{
+  border-color:var(--accent-line);
+  background:var(--accent-soft);
+  color:var(--accent);
+}
+#notice[data-tone="error"]{
+  border-color:var(--danger-line);
+  background:var(--danger-soft);
+  color:var(--danger);
+}
+#notice:empty{display:none}
+
+/* Surface Panels */
+.panel{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-sm);
+}
+.stack>*+*{margin-top:18px}
+
+/* Compact Telemetry Ribbon (replaces 3 heavy cards) */
+.ribbon{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-xs);
+  overflow:hidden;
+}
+.stat{
+  padding:14px 20px;
+  min-width:0;
+  position:relative;
+}
+.stat+.stat::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:16px;
+  bottom:16px;
+  width:1px;
+  background:var(--line);
+}
+.stat-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.stat-label{
+  font-size:12px;
+  font-weight:550;
+  color:var(--muted);
+}
+.stat-val{
+  display:block;
+  margin-top:4px;
+  font-size:21px;
+  font-weight:700;
+  letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;
+  color:var(--text);
+  line-height:1.25;
+}
+.stat-sub{
+  display:block;
+  margin-top:3px;
+  font-size:12px;
+  color:var(--muted-light);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.chip{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  font-size:11.5px;
+  font-weight:600;
+  padding:2px 8px;
+  border-radius:999px;
+  background:var(--surface-soft);
+  color:var(--muted);
+  border:1px solid var(--line);
+  white-space:nowrap;
+}
+.chip.accent{
+  background:var(--accent-soft);
+  color:var(--accent);
+  border-color:var(--accent-line);
+}
+
+/* Tool Permissions Main Stage */
+.stage-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:16px;
+  padding:20px 24px 16px;
+  border-bottom:1px solid var(--line);
+}
+.stage-head h2{
+  font-size:16px;
+  font-weight:650;
+  letter-spacing:-.01em;
+}
+#source{
+  display:block;
+  margin-top:3px;
+  font-size:12.5px;
+  color:var(--muted);
+}
+#deny{
+  flex:none;
+  padding:7px 12px;
+  font-size:13px;
+  color:var(--muted);
+}
+#deny:hover:not(:disabled){color:var(--danger);border-color:var(--danger-line);background:var(--danger-soft)}
+
+#tools{
+  max-height:480px;
+  overflow:auto;
+}
+.tool{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:20px;
+  padding:15px 24px;
+  border-bottom:1px solid var(--line);
+  transition:background-color .14s ease;
+}
+.tool:last-child{border-bottom:0}
+.tool:hover{background:var(--surface-hover)}
+
+.tool-detail{
+  flex:1;
+  min-width:0;
+}
+.tool-summary{
+  list-style:none;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  cursor:pointer;
+  padding:4px 0;
+  user-select:none;
+  border-radius:6px;
+}
+.tool-summary::-webkit-details-marker{display:none}
+
+.tool-dot{
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:#CBD5E1;
+  flex:none;
+  transition:background-color .15s ease,box-shadow .15s ease;
+}
+.tool[data-tier="summary"] .tool-dot{
+  background:var(--accent);
+  box-shadow:0 0 0 3px rgba(29,99,237,.14);
+}
+.tool[data-tier="filtered"] .tool-dot{
+  background:#D97706;
+  box-shadow:0 0 0 3px rgba(217,119,6,.16);
+}
+
+.chev{
+  width:14px;
+  height:14px;
+  color:var(--muted-light);
+  transition:transform .16s ease,color .15s ease;
+}
+.tool-detail[open] .chev{transform:rotate(90deg);color:var(--accent)}
+
+.tool-name{
+  font-size:13.75px;
+  font-weight:600;
+  color:var(--text);
+  letter-spacing:-.01em;
+  transition:color .15s ease;
+}
+.tool-summary:hover .tool-name{color:var(--accent)}
+
+.schema-hint{
+  margin-left:4px;
+  font-size:11.5px;
+  font-weight:500;
+  color:var(--muted-light);
+  background:var(--surface-soft);
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:1px 7px;
+  transition:color .15s ease,border-color .15s ease;
+}
+.tool-summary:hover .schema-hint{color:var(--accent);border-color:var(--accent-line)}
+.tool-detail[open] .schema-hint{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
+
+.schema-pre{
+  margin:10px 0 4px 18px;
+  padding:12px 14px;
+  border-radius:var(--radius-sm);
+  background:var(--surface-soft);
+  border:1px solid var(--line);
+  color:#334155;
+  max-height:240px;
+  overflow:auto;
+}
+
+/* Three-tier Segmented Control */
+.tool-control{
+  position:relative;
+  flex:none;
+}
+.seg{
+  display:inline-grid;
+  grid-template-columns:repeat(3,auto);
+  gap:2px;
+  padding:3px;
+  border-radius:10px;
+  background:var(--surface-soft);
+  border:1px solid var(--line);
+}
+.seg-btn{
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  color:var(--muted);
+  padding:6px 12px;
+  border-radius:7px;
+  font-size:12.5px;
+  font-weight:550;
+  white-space:nowrap;
+  transition:background-color .14s ease,color .14s ease,box-shadow .14s ease;
+}
+.seg-btn:hover:not([aria-checked="true"]){
+  color:var(--text);
+  background:rgba(255,255,255,.55);
+}
+.seg-btn[aria-checked="true"]{
+  background:var(--surface);
+  color:var(--text);
+  font-weight:600;
+  box-shadow:var(--shadow-pill);
+}
+.seg-btn[data-val="summary"][aria-checked="true"]{
+  color:var(--accent);
+}
+.seg-btn[data-val="filtered"][aria-checked="true"]{
+  color:var(--amber);
+}
+
+.stage-foot{
+  padding:12px 24px;
+  background:#FCFDFE;
+  border-top:1px solid var(--line);
+  border-radius:0 0 var(--radius-lg) var(--radius-lg);
+  font-size:12.5px;
+  color:var(--muted);
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.stage-foot svg{width:14px;height:14px;color:var(--muted-light)}
+
+.empty-tools{
+  padding:40px 24px;
+  text-align:center;
+  color:var(--muted);
+}
+.empty-tools svg{
+  width:52px;
+  height:36px;
+  color:var(--line-strong);
+  margin:0 auto 10px;
+  display:block;
+}
+.empty-tools p{font-size:13.5px}
+
+/* Session Policy & Apply Strip */
+.policy-panel{
+  padding:20px 24px;
+}
+.policy-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:14px;
+}
+.policy-head h2{
+  font-size:15px;
+  font-weight:650;
+}
+.policy-modes{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin-bottom:18px;
+}
+.mode-item{
+  padding:12px 14px;
+  border-radius:var(--radius-md);
+  background:var(--bg);
+  border:1px solid var(--line);
+}
+.mode-title{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  font-size:13px;
+  font-weight:650;
+  color:var(--text);
+}
+.mode-dot{
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--accent);
+}
+.mode-dot.amber{background:#D97706}
+.mode-item p{
+  margin-top:4px;
+  font-size:12.5px;
+  color:var(--muted);
+  line-height:1.55;
+}
+
+.apply-bar{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:18px;
+  padding-top:16px;
+  border-top:1px solid var(--line);
+}
+.budget-field{
+  flex:0 0 210px;
+  display:block;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--muted);
+}
+.budget-field select{
+  margin-top:5px;
+  font-variant-numeric:tabular-nums;
+  font-weight:550;
+  color:var(--text);
+}
+.apply-right{
+  flex:1;
+  min-width:0;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:16px;
+}
+#connection{
+  font-size:12.5px;
+  color:var(--muted);
+  text-align:right;
+  line-height:1.45;
+}
+#save{
+  flex:none;
+  padding:10px 20px;
+  font-size:13.5px;
+}
+.policy-footnote{
+  margin-top:14px;
+  font-size:12px;
+  color:var(--muted-light);
+}
+
+/* Preview Workbench */
+.preview-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:16px 22px;
+  border-bottom:1px solid var(--line);
+  flex-wrap:wrap;
+}
+.preview-bar-left{min-width:0}
+.preview-bar-left h2{font-size:15.5px;font-weight:650}
+.preview-bar-left small{display:block;margin-top:2px;font-size:12.5px;color:var(--muted)}
+.preview-actions{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+#mode{
+  width:auto;
+  min-width:136px;
+  margin-top:0;
+  padding:8px 34px 8px 12px;
+  font-size:13.5px;
+  font-weight:550;
+}
+.preview-split{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.preview-pane{
+  padding:18px 22px 22px;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.preview-pane+.preview-pane{
+  border-left:1px solid var(--line);
+  background:#FCFDFE;
+  border-radius:0 0 var(--radius-lg) 0;
+}
+.pane-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.pane-label{
+  font-size:12.5px;
+  font-weight:650;
+  color:var(--muted);
+  letter-spacing:.01em;
+}
+#bytes{
+  font-size:12px;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+  color:var(--accent);
+  background:var(--accent-soft);
+  border:1px solid var(--accent-line);
+  padding:2px 9px;
+  border-radius:999px;
+}
+#bytes:empty{display:none}
+#input{
+  min-height:286px;
+  margin-top:0;
+  resize:vertical;
+  background:var(--bg);
+  border-color:var(--line);
+  padding:14px 15px;
+  color:var(--text);
+}
+#input:focus{background:var(--surface);border-color:var(--accent)}
+#output{
+  flex:1;
+  min-height:286px;
+  padding:14px 16px;
+  border-radius:var(--radius-sm);
+  background:var(--surface);
+  border:1px solid var(--accent-line);
+  border-left:3px solid var(--accent);
+  color:var(--text);
+  overflow:auto;
+}
+
+/* Deploy Guided Flow */
+.net-banner{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:15px 22px;
+  background:linear-gradient(90deg,var(--accent-soft) 0%,#F7FAFF 100%);
+  border:1px solid var(--accent-line);
+  border-radius:var(--radius-lg);
+}
+.net-left{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-width:0;
+}
+.net-icon{
+  width:36px;
+  height:36px;
+  border-radius:10px;
+  background:var(--surface);
+  border:1px solid var(--accent-line);
+  color:var(--accent);
+  display:grid;
+  place-items:center;
+  flex:none;
+}
+.net-title{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.net-title h2{font-size:15.5px;font-weight:650}
+#network{
+  display:block;
+  margin-top:2px;
+  font-size:12.5px;
+  color:var(--muted);
+}
+
+.step-card{
+  padding:22px 24px;
+}
+.step-head{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:16px;
+}
+.step-num{
+  width:24px;
+  height:24px;
+  border-radius:999px;
+  background:var(--accent-soft);
+  color:var(--accent);
+  border:1px solid var(--accent-line);
+  font-size:12px;
+  font-weight:700;
+  display:grid;
+  place-items:center;
+  flex:none;
+}
+.step-head h3{
+  font-size:15px;
+  font-weight:650;
+}
+.step-head span.hint{
+  margin-left:auto;
+  font-size:12px;
+  color:var(--muted-light);
+}
+
+.fields{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px 16px;
+}
+.fields label,
+.field-single{
+  display:block;
+  font-size:13px;
+  font-weight:600;
+  color:var(--text);
+}
+
+.probe-row{
+  margin-top:16px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+}
+#probe svg{color:var(--accent)}
+.probe-tip{
+  font-size:12.5px;
+  color:var(--muted);
+}
+#fingerprint{
+  margin-top:12px;
+  padding:13px 15px;
+  border-radius:var(--radius-sm);
+  background:var(--surface-soft);
+  border:1px solid var(--line);
+  color:var(--muted);
+  transition:border-color .18s ease,background-color .18s ease,color .18s ease;
+}
+#fingerprint[data-ready="true"]{
+  background:var(--accent-soft);
+  border-color:var(--accent-line);
+  color:var(--text);
+}
+
+.auth-box{
+  margin-top:18px;
+  padding-top:18px;
+  border-top:1px solid var(--line);
+}
+.auth-box .fields{margin-top:14px}
+
+/* System Changes Manifest */
+.manifest{
+  list-style:none;
+  margin:0;
+  padding:0;
+  display:grid;
+  gap:10px;
+}
+.manifest li{
+  display:flex;
+  align-items:flex-start;
+  gap:11px;
+  padding:11px 14px;
+  border-radius:var(--radius-md);
+  background:var(--bg);
+  border:1px solid var(--line);
+  font-size:13.25px;
+  color:var(--text);
+}
+.manifest-idx{
+  width:20px;
+  height:20px;
+  border-radius:6px;
+  background:var(--surface);
+  border:1px solid var(--line-strong);
+  color:var(--muted);
+  font-size:11.5px;
+  font-weight:700;
+  display:grid;
+  place-items:center;
+  flex:none;
+  margin-top:2px;
+}
+.note{
+  margin-top:14px;
+  padding:11px 14px;
+  border-radius:var(--radius-sm);
+  background:var(--teal-soft);
+  border:1px solid var(--teal-line);
+  color:var(--teal);
+  font-size:12.75px;
+  font-weight:550;
+}
+.env-note{
+  margin-top:10px;
+  font-size:12px;
+  color:var(--muted-light);
+}
+
+.confirm-bar{
+  margin-top:18px;
+  padding-top:18px;
+  border-top:1px solid var(--line);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+}
+.confirm-check{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  font-size:13.25px;
+  font-weight:550;
+  color:var(--text);
+  cursor:pointer;
+  line-height:1.5;
+}
+#install{
+  flex:none;
+  padding:10px 20px;
+}
+#result{
+  margin-top:16px;
+  padding:14px 16px;
+  border-radius:var(--radius-md);
+  background:#F4F7FC;
+  border:1px solid var(--accent-line);
+  color:var(--text);
+}
+
+/* Responsive: Tablet & Mobile (tested for 390px) */
+@media(max-width:820px){
+  .topbar-inner{
+    grid-template-columns:1fr auto;
+    padding:10px 16px;
+    gap:10px;
+  }
+  .nav{
+    grid-column:1 / -1;
+    order:3;
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    width:100%;
+  }
+  .nav button{
+    padding:8px 6px;
+    font-size:13px;
+    gap:5px;
+  }
+  #updates{display:none}
+  .preview-split{grid-template-columns:1fr}
+  .preview-pane+.preview-pane{
+    border-left:0;
+    border-top:1px solid var(--line);
+    border-radius:0 0 var(--radius-lg) var(--radius-lg);
+  }
+}
+
+@media(max-width:640px){
+  main{padding:18px 14px 48px}
+  .brand-pill{display:none}
+  .brand-name{font-size:15px}
+  #refresh{padding:7px 10px;font-size:12.5px}
+
+  .hero{
+    align-items:flex-end;
+    padding:2px 2px 16px;
+    gap:12px;
+  }
+  #heading{font-size:22px}
+  #subheading{font-size:13px}
+  .harbor-art{width:104px;height:44px}
+
+  .ribbon{border-radius:14px}
+  .stat{padding:12px 11px}
+  .stat-label{font-size:11px}
+  .stat-val{font-size:17px}
+  .stat-sub{font-size:11px}
+  .stat .chip{display:none}
+
+  .stage-head{
+    padding:16px 16px 14px;
+    flex-direction:column;
+    gap:10px;
+  }
+  #deny{align-self:flex-start}
+
+  .tool{
+    flex-direction:column;
+    align-items:stretch;
+    gap:12px;
+    padding:14px 16px;
+  }
+  .schema-pre{margin-left:0}
+  .seg{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    width:100%;
+  }
+  .seg-btn{padding:8px 6px;font-size:12.5px}
+
+  .stage-foot{padding:12px 16px}
+  .policy-panel{padding:16px}
+  .policy-modes{grid-template-columns:1fr}
+  .apply-bar{
+    flex-direction:column;
+    align-items:stretch;
+    gap:14px;
+  }
+  .budget-field{flex:auto}
+  .apply-right{
+    flex-direction:column;
+    align-items:stretch;
+    gap:10px;
+  }
+  #connection{text-align:left}
+  #save{width:100%;padding:11px 16px}
+
+  .preview-bar{padding:14px 16px}
+  .preview-actions{width:100%}
+  #mode{flex:1}
+  .preview-pane{padding:14px 16px 16px}
+  #input,#output{min-height:210px}
+
+  .net-banner{padding:14px 16px}
+  .step-card{padding:16px}
+  .fields{grid-template-columns:1fr}
+  .confirm-bar{
+    flex-direction:column;
+    align-items:stretch;
+    gap:14px;
+  }
+  #probe,#install{width:100%;padding:11px 16px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="5.5" r="2.2"/>
+          <path d="M12 8v11.5M8.5 11h7M4.5 13.5c.8 4.2 3.8 6.5 7.5 6.5s6.7-2.3 7.5-6.5"/>
+          <path d="M4.5 13.5h2.2M17.3 13.5h2.2"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">MCP Harbor</span>
+        <span class="brand-pill">仅限 Tailscale</span>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="主导航">
+      <button type="button" data-tab="access" aria-selected="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6.5" rx="2"/><rect x="3" y="13.5" width="18" height="6.5" rx="2"/><path d="M7.5 7.25h.01M7.5 16.75h.01M11.5 7.25h5M11.5 16.75h5"/></svg>工具权限
+      </button>
+      <button type="button" data-tab="preview" aria-selected="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6.5v5.3c0 4.8 3.4 8.3 8 9.7 4.6-1.4 8-4.9 8-9.7V6.5L12 3Z"/><path d="m9 12 2.2 2.2 4.3-4.6"/></svg>脱敏预览
+      </button>
+      <button type="button" data-tab="deploy" aria-selected="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09Z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2Z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>一键部署
+      </button>
+    </nav>
+
+    <div class="topbar-meta">
+      <span id="updates"></span>
+      <button type="button" id="refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>刷新状态
+      </button>
+    </div>
+  </div>
+</header>
+
 <main>
-<div class="row"><div><h1 id="heading">工具权限</h1><p class="sub">本机控制台　/　MCP Harbor</p></div><button id="refresh">刷新状态</button></div>
-<div id="notice" role="status"></div>
-<section id="access">
-<div class="metrics">
-<div class="card"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><small>已开放 / 已发现</small><strong id="total">—</strong><small>未开放的工具不可调用</small></div>
-<div class="card"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg><small>工具列表 · 字节</small><strong id="size">—</strong><small id="original">等待本机数据</small></div>
-<div class="card"><svg viewBox="0 0 24 24"><path d="M4 4v16h17M9 15v-4m5 4V6m5 9v-6"/></svg><small>调用结果 · 节省字节</small><strong id="saved">—</strong><small id="calls">本次会话</small></div>
-</div>
-<div class="grid"><div class="card stack"><div class="row"><h2>本机工具</h2><button id="deny">全部关闭</button></div>
-<small id="source"></small><div id="tools"></div>
-<small>展开名称可查看即将发送的参数结构。工具说明、默认值、示例和上游通知不会转发。</small></div>
-<div class="card stack"><div class="row"><h2>返回策略</h2><span class="tag">默认关闭</span></div>
-<label>单次正文上限（字节）<select id="budget"><option>1024</option><option>2048</option><option selected>4096</option><option>8192</option><option>16384</option></select></label>
-<p><b>仅摘要</b><small>只返回指定的状态值、计数和任务标识。超出上限时也退回摘要。</small></p>
-<p><b>过滤后正文</b><small>过滤常见网络、设备和凭据信息。只对可信工具开启，任意文本仍可能包含隐私。</small></p>
-<button id="save" class="primary">应用本次会话的权限</button>
-<small id="connection"></small><small>重启后需重新授权。修改后请在 Claude 中重新连接 MCP。字节数为 JSON 实测值，非计费 token。</small>
-</div></div></section>
-<section id="deploy" hidden>
-<div class="grid"><div class="card stack">
-<div class="flag">TAILSCALE · SSH</div><h2>部署到 Linux VPS</h2>
-<small id="network"></small>
-<div class="fields"><label>目标节点<select id="peer"></select></label><label>SSH 端口<input type="number" id="port" value="22" min="1" max="65535"></label>
-<label>管理账号<input id="admin" value="root"></label><label>新建运行账号<input id="worker" value="mcpworker"></label></div>
-<button id="probe">读取 SSH 主机指纹</button>
-<pre id="fingerprint">请通过 VPS 控制台核对指纹</pre>
-<label>SSH 私钥路径（可选）<input id="key" autocomplete="off" placeholder="留空时尝试本机 SSH Agent 或默认密钥"></label>
-<div class="fields"><label>SSH 密码（可选）<input id="password" type="password" autocomplete="off"></label><label>密钥口令（可选）<input id="passphrase" type="password" autocomplete="off"></label></div>
-<label><input id="confirmed" type="checkbox"> 已核实指纹，批准右侧所列系统变更并替换当前接入节点。</label>
-<button id="install" class="primary">一键部署并检查权限</button>
-<pre id="result" role="status" hidden></pre></div>
-<div class="card stack"><h2>本次系统变更</h2>
-<p>1　创建独立普通用户和专用组，锁定密码。拒绝 root、附加组、sudo 权限或 Tailscale 操作员。</p>
-<p>2　必要时安装 acl，写入 systemd 配置，单独禁止该用户访问 Tailscale 管理接口，并以该用户验证。</p>
-<p>3　安装远程 MCP 适配器和连接配置。缺少 Claude Code 时以普通用户运行官方安装程序。</p>
-<div class="note">只允许选定节点经 Tailscale 连接。凭据不会显示在工具结果中。需自行完成 Claude 登录。</div>
-<small>适用于已加入同一 Tailscale 网络的 Linux systemd 主机，需要 Python 3、curl、OpenSSH 及 root 或免交互 sudo。部署失败可能已完成部分步骤。</small>
-</div></div></section>
-<section id="preview" hidden><div class="grid"><div class="card stack"><h2>模拟工具结果</h2><small>仅在本机处理，使用示例数据即可。无需填写真实凭据。</small><textarea id="input" spellcheck="false"></textarea>
-<div class="row"><select id="mode"><option value="summary">仅摘要</option><option value="filtered">过滤后正文</option></select><button class="primary" id="run">查看输出</button></div></div>
-<div class="card"><h2>客户端可见正文</h2><pre id="output"></pre><small id="bytes"></small></div></div></section>
+  <div class="hero">
+    <div class="hero-copy">
+      <div class="hero-kicker">本机控制台<span></span>MCP 网关</div>
+      <h1 id="heading">工具权限</h1>
+      <p id="subheading">选择允许调用的工具，以及客户端能看到的内容。默认关闭所有工具。</p>
+    </div>
+    <svg class="harbor-art" viewBox="0 0 214 72" aria-hidden="true">
+      <path d="M12 58c16-4 30 4 46 0s30-4 46 0 30 4 46 0 30-4 52 0" stroke="#D5E3FA" stroke-width="1.4"/>
+      <path d="M28 66c18-3 34 3 52 0s34-3 52 0 34 3 56 0" stroke="#E4ECF8" stroke-width="1.3"/>
+      <path d="M138 56V26l9-10 9 10v30" stroke="#1D63ED" stroke-width="1.5" fill="#FFFFFF"/>
+      <path d="M142 26h10M141 37h12M141 47h12" stroke="#93B8FA" stroke-width="1.3"/>
+      <circle cx="147" cy="21" r="2.2" fill="#1D63ED" stroke="none"/>
+      <path d="M161 19l15-5M162 23l18 0M161 27l13 4" stroke="#8FB5FB" stroke-width="1.3"/>
+      <path d="M74 56h50" stroke="#CBD8EC" stroke-width="1.5"/>
+      <path d="M84 56v-7c0-1.5 1.2-2.7 2.7-2.7h19.6c1.5 0 2.7 1.2 2.7 2.7v7" stroke="#64748B" stroke-width="1.4" fill="#FFFFFF"/>
+      <path d="M90 46v-6h12v6" stroke="#1D63ED" stroke-width="1.4" fill="#EEF4FF"/>
+      <circle cx="52" cy="48" r="4" stroke="#1D63ED" stroke-width="1.4" fill="#EEF4FF"/>
+      <path d="M52 44v-5" stroke="#1D63ED" stroke-width="1.4"/>
+      <circle cx="52" cy="37" r="1.4" fill="#1D63ED" stroke="none"/>
+      <path d="M24 26c4-3 8-3 12 0M36 22c3-2 6-2 9 0" stroke="#C6D6F0" stroke-width="1.3"/>
+    </svg>
+  </div>
+
+  <div id="notice" role="status" aria-live="polite"></div>
+
+  <section id="access" class="stack">
+    <div class="ribbon" aria-label="本次会话指标">
+      <div class="stat">
+        <div class="stat-top">
+          <span class="stat-label">已开放 / 已发现</span>
+          <span class="chip accent">默认关闭</span>
+        </div>
+        <strong class="stat-val" id="total">—</strong>
+        <span class="stat-sub">未开放的工具不可调用</span>
+      </div>
+      <div class="stat">
+        <div class="stat-top">
+          <span class="stat-label">工具列表 · 字节</span>
+        </div>
+        <strong class="stat-val" id="size">—</strong>
+        <span class="stat-sub" id="original">等待本机数据</span>
+      </div>
+      <div class="stat">
+        <div class="stat-top">
+          <span class="stat-label">调用结果 · 节省字节</span>
+        </div>
+        <strong class="stat-val" id="saved">—</strong>
+        <span class="stat-sub" id="calls">本次会话</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="stage-head">
+        <div>
+          <h2>本机工具</h2>
+          <small id="source">正在读取本机工具清单…</small>
+        </div>
+        <button type="button" id="deny">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg>全部关闭
+        </button>
+      </div>
+
+      <div id="tools"></div>
+
+      <div class="stage-foot">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7.5h.01"/></svg>
+        <span>展开工具名称可查看即将发送的参数结构。工具说明、默认值、示例与上游通知不会转发。</span>
+      </div>
+    </div>
+
+    <div class="panel policy-panel">
+      <div class="policy-head">
+        <h2>返回策略</h2>
+        <span class="chip">默认关闭</span>
+      </div>
+
+      <div class="policy-modes">
+        <div class="mode-item">
+          <div class="mode-title"><span class="mode-dot" aria-hidden="true"></span>仅摘要</div>
+          <p>只返回指定的状态值、计数和任务标识；超出单次正文上限时自动退回摘要。</p>
+        </div>
+        <div class="mode-item">
+          <div class="mode-title"><span class="mode-dot amber" aria-hidden="true"></span>过滤后正文</div>
+          <p>过滤常见网络、设备和凭据信息；仅对可信工具开启，任意文本仍可能包含隐私。</p>
+        </div>
+      </div>
+
+      <div class="apply-bar">
+        <label class="budget-field">单次正文上限（字节）
+          <select id="budget">
+            <option value="1024">1024</option>
+            <option value="2048">2048</option>
+            <option value="4096" selected>4096</option>
+            <option value="8192">8192</option>
+            <option value="16384">16384</option>
+          </select>
+        </label>
+
+        <div class="apply-right">
+          <small id="connection"></small>
+          <button type="button" id="save" class="primary">应用本次会话的权限</button>
+        </div>
+      </div>
+
+      <p class="policy-footnote">重启后需重新授权 · 修改后请在 Claude 中重新连接 MCP · 字节数为 JSON 实测值，非计费 token。</p>
+    </div>
+  </section>
+
+  <section id="preview" hidden>
+    <div class="panel">
+      <div class="preview-bar">
+        <div class="preview-bar-left">
+          <h2>模拟工具结果</h2>
+          <small>仅在本机处理，使用示例数据即可，无需填写真实凭据。</small>
+        </div>
+        <div class="preview-actions">
+          <select id="mode" aria-label="脱敏模式">
+            <option value="summary">仅摘要</option>
+            <option value="filtered">过滤后正文</option>
+          </select>
+          <button type="button" class="primary" id="run">查看输出</button>
+        </div>
+      </div>
+
+      <div class="preview-split">
+        <div class="preview-pane">
+          <div class="pane-head">
+            <label for="input" class="pane-label">原始返回输入（JSON 或文本）</label>
+          </div>
+          <textarea id="input" spellcheck="false"></textarea>
+        </div>
+
+        <div class="preview-pane">
+          <div class="pane-head">
+            <span class="pane-label">客户端可见正文</span>
+            <small id="bytes"></small>
+          </div>
+          <pre id="output"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="deploy" class="stack" hidden>
+    <div class="net-banner">
+      <div class="net-left">
+        <div class="net-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3 4 6.5v5.3c0 4.8 3.4 8.3 8 9.7 4.6-1.4 8-4.9 8-9.7V6.5L12 3Z"/><path d="M9.5 12h5M12 9.5v5"/></svg>
+        </div>
+        <div>
+          <div class="net-title">
+            <h2>部署到 Linux VPS</h2>
+            <span class="chip accent">TAILSCALE · SSH</span>
+          </div>
+          <small id="network">正在检测本机 Tailscale 网络…</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel step-card">
+      <div class="step-head">
+        <span class="step-num">1</span>
+        <h3>目标节点与主机指纹</h3>
+        <span class="hint">修改任意目标参数将重新校验指纹</span>
+      </div>
+
+      <div class="fields">
+        <label>目标节点
+          <select id="peer"></select>
+        </label>
+        <label>SSH 端口
+          <input type="number" id="port" value="22" min="1" max="65535">
+        </label>
+        <label>管理账号
+          <input id="admin" value="root">
+        </label>
+        <label>新建运行账号
+          <input id="worker" value="mcpworker">
+        </label>
+      </div>
+
+      <div class="probe-row">
+        <button type="button" id="probe">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/><path d="M5.5 11.5a6.5 6.5 0 0 1 13 0c0 4-1.5 6.5-3.5 8.5"/><path d="M9 11.5a3 3 0 0 1 6 0c0 2.5-.8 4.8-2.5 6.5"/><path d="M2.5 11.5a9.5 9.5 0 0 1 19 0"/></svg>读取 SSH 主机指纹
+        </button>
+        <span class="probe-tip">请与 VPS 控制台中的真实主机指纹逐字核对</span>
+      </div>
+
+      <pre id="fingerprint">请通过 VPS 控制台核对指纹</pre>
+
+      <div class="auth-box">
+        <label class="field-single">SSH 私钥路径（可选）
+          <input id="key" autocomplete="off" placeholder="留空时尝试本机 SSH Agent 或默认密钥">
+        </label>
+        <div class="fields">
+          <label>SSH 密码（可选）
+            <input id="password" type="password" autocomplete="off">
+          </label>
+          <label>密钥口令（可选）
+            <input id="passphrase" type="password" autocomplete="off">
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel step-card">
+      <div class="step-head">
+        <span class="step-num">2</span>
+        <h3>本次系统变更与确认</h3>
+      </div>
+
+      <ol class="manifest">
+        <li><span class="manifest-idx">1</span><span>创建独立普通用户和专用组，锁定密码。拒绝 root、附加组、sudo 权限或 Tailscale 操作员。</span></li>
+        <li><span class="manifest-idx">2</span><span>必要时安装 acl，写入 systemd 配置，单独禁止该用户访问 Tailscale 管理接口，并以该用户验证。</span></li>
+        <li><span class="manifest-idx">3</span><span>安装远程 MCP 适配器和连接配置。缺少 Claude Code 时以普通用户运行官方安装程序。</span></li>
+      </ol>
+
+      <div class="note">只允许选定节点经 Tailscale 连接。凭据不会显示在工具结果中。需自行完成 Claude 登录。</div>
+      <p class="env-note">适用于已加入同一 Tailscale 网络的 Linux systemd 主机，需要 Python 3、curl、OpenSSH 及 root 或免交互 sudo。部署失败可能已完成部分步骤。</p>
+
+      <div class="confirm-bar">
+        <label class="confirm-check">
+          <input id="confirmed" type="checkbox">
+          <span>已核实指纹，批准以上所列系统变更并替换当前接入节点。</span>
+        </label>
+        <button type="button" id="install" class="primary">一键部署并检查权限</button>
+      </div>
+
+      <pre id="result" role="status" hidden></pre>
+    </div>
+  </section>
 </main>
+
 <script nonce="__TOKEN__">
-const $=id=>document.getElementById(id), token='__TOKEN__';
-let fp='',state;
-async function api(path,body={}){
- const res=await fetch('/'+path,{method:'POST',headers:{'X-Session':token,'Content-Type':'application/json'},body:JSON.stringify(body)});
- const data=await res.json();if(!res.ok||data.error)throw Error(data.error||'请求未完成');return data;
+const $ = id => document.getElementById(id);
+const token = '__TOKEN__';
+const TAB_SUBTITLES = {
+  access: '选择允许调用的工具，以及客户端能看到的内容。默认关闭所有工具。',
+  preview: '在本机模拟摘要提取与敏感字段过滤，确认远端可见内容。',
+  deploy: '经由 Tailscale 校验主机指纹并部署最小权限受限运行环境。'
+};
+const TIERS = [
+  ['off', '关闭'],
+  ['summary', '仅摘要'],
+  ['filtered', '过滤后正文']
+];
+
+let fp = '';
+let state;
+
+function setNotice(text, tone) {
+  const el = $('notice');
+  el.textContent = text || '';
+  if (tone && text) el.dataset.tone = tone;
+  else delete el.dataset.tone;
 }
-function action(id,fn){$(id).onclick=async()=>{const b=$(id);b.disabled=true;$('notice').textContent='';try{await fn()}catch(e){$('notice').textContent=e.message}finally{b.disabled=false}}}
-for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{$('heading').textContent=b.textContent;for(const a of document.querySelectorAll('[data-tab]')){a.setAttribute('aria-selected',a===b);$(a.dataset.tab).hidden=a!==b}$('notice').textContent=''};
-function render(d){
- if(d.version)$('updates').textContent='v'+d.version+' · '+d.update;
- state=d;$('tools').replaceChildren();$('total').textContent=Object.keys(d.rules).length+' / '+(d.tools.length+d.blocked);
- $('size').textContent=d.sent.toLocaleString();$('original').textContent='原始 '+d.raw.toLocaleString()+' 字节';
- $('calls').textContent=d.calls+' 次调用 · 返回 '+d.after+' 字节';$('saved').textContent=(d.before-d.after).toLocaleString();
- $('budget').value=d.budget;$('connection').textContent=d.peer?'已配置节点 '+d.peer+' · '+d.worker:'尚未部署远端，请前往「一键部署」。';
- $('source').textContent=(d.sample?'当前为离线示例。接入实际工具请用 python app.py -- 命令 参数 启动。 ':'')+'已排除 '+d.blocked+' 个不兼容的工具。';
- for(const t of d.tools){
-  const row=document.createElement('div');row.className='row tool';const details=document.createElement('details'),title=document.createElement('summary'),code=document.createElement('code'),p=document.createElement('pre');
-  code.textContent=t.name;title.append(code);p.textContent=JSON.stringify(t.inputSchema,null,2);details.append(title,p);
-  const select=document.createElement('select');select.dataset.name=t.name;select.setAttribute('aria-label',t.name);
-  for(const [key,label] of [['off','关闭'],['summary','仅摘要'],['filtered','过滤后正文']])select.add(new Option(label,key));
-  select.value=d.rules[t.name]||'off';row.append(details,select);$('tools').append(row)
- }
+
+async function api(path, body = {}) {
+  const res = await fetch('/' + path, {
+    method: 'POST',
+    headers: { 'X-Session': token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw Error(data.error || '请求未完成');
+  return data;
 }
-async function refresh(){const d=await api('state');render(d);reset();
- $('network').textContent=d.local?'本机私网地址 '+d.local:'未能验证 Tailscale，请检查登录状态和命令行工具。';
- $('peer').replaceChildren(new Option('请选择私网节点',''));for(const p of d.peers)$('peer').add(new Option(p,p));
- if(d.peer)$('peer').value=d.peer;
+
+function action(id, fn) {
+  $(id).addEventListener('click', async () => {
+    const b = $(id);
+    b.disabled = true;
+    setNotice('');
+    try {
+      await fn();
+    } catch (e) {
+      setNotice(e.message, 'error');
+    } finally {
+      b.disabled = false;
+    }
+  });
 }
-function reset(){fp='';$('confirmed').checked=false;$('fingerprint').textContent='请通过 VPS 控制台核对指纹'}
-for(const id of ['peer','port','admin','worker'])$(id).oninput=reset;
-function target(){return {peer:$('peer').value,admin:$('admin').value,worker:$('worker').value,port:Number($('port').value)}}
-action('probe',async()=>{reset();fp=(await api('probe',target())).fingerprint;$('fingerprint').textContent=fp});
-action('install',async()=>{
- if(!fp||!$('confirmed').checked)throw Error('请先读取并核实指纹，批准系统变更。');
- const body={...target(),fingerprint:fp,confirmed:true,password:$('password').value,key:$('key').value,passphrase:$('passphrase').value};
- $('password').value='';$('passphrase').value='';reset();$('result').hidden=false;$('result').textContent='部署中，请勿重复提交…';
- try{const d=await api('deploy',body);$('result').textContent='权限检查通过。在 VPS 上执行以下命令，按提示登录 Claude。\n'+d.command;await refresh()}
- catch(e){$('result').textContent='部署未完成。'+e.message}
+
+for (const b of document.querySelectorAll('[data-tab]')) {
+  b.addEventListener('click', () => {
+    const key = b.dataset.tab;
+    $('heading').textContent = b.textContent.trim();
+    $('subheading').textContent = TAB_SUBTITLES[key] || '';
+    for (const a of document.querySelectorAll('[data-tab]')) {
+      a.setAttribute('aria-selected', String(a === b));
+      $(a.dataset.tab).hidden = a !== b;
+    }
+    setNotice('');
+  });
+}
+
+function makeSvg(pathD, cls) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  if (cls) svg.setAttribute('class', cls);
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', pathD);
+  svg.append(path);
+  return svg;
+}
+
+function buildToolRow(t, currentTier) {
+  const row = document.createElement('div');
+  row.className = 'tool';
+  row.dataset.tier = currentTier;
+
+  const details = document.createElement('details');
+  details.className = 'tool-detail';
+
+  const summary = document.createElement('summary');
+  summary.className = 'tool-summary';
+
+  const dot = document.createElement('span');
+  dot.className = 'tool-dot';
+  dot.setAttribute('aria-hidden', 'true');
+
+  const chev = makeSvg('m9 18 6-6-6-6', 'chev');
+
+  const code = document.createElement('code');
+  code.className = 'tool-name';
+  code.textContent = t.name;
+
+  const hint = document.createElement('span');
+  hint.className = 'schema-hint';
+  hint.textContent = '参数结构';
+
+  summary.append(dot, chev, code, hint);
+
+  const pre = document.createElement('pre');
+  pre.className = 'schema-pre';
+  pre.textContent = JSON.stringify(t.inputSchema, null, 2);
+
+  details.append(summary, pre);
+
+  const control = document.createElement('div');
+  control.className = 'tool-control';
+
+  const select = document.createElement('select');
+  select.className = 'sr-only';
+  select.dataset.name = t.name;
+  select.setAttribute('aria-label', t.name);
+  for (const [key, label] of TIERS) select.add(new Option(label, key));
+  select.value = currentTier;
+
+  const seg = document.createElement('div');
+  seg.className = 'seg';
+  seg.setAttribute('role', 'radiogroup');
+  seg.setAttribute('aria-label', t.name + ' 权限档位');
+
+  const buttons = [];
+  function syncTier(val) {
+    const valid = TIERS.some(([k]) => k === val) ? val : 'off';
+    select.value = valid;
+    row.dataset.tier = valid;
+    for (const btn of buttons) {
+      btn.setAttribute('aria-checked', String(btn.dataset.val === valid));
+    }
+  }
+
+  for (const [key, label] of TIERS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'seg-btn';
+    btn.setAttribute('role', 'radio');
+    btn.dataset.val = key;
+    btn.setAttribute('aria-checked', String(key === currentTier));
+    btn.textContent = label;
+    btn.addEventListener('click', () => {
+      if (select.value !== key) {
+        syncTier(key);
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    buttons.push(btn);
+    seg.append(btn);
+  }
+
+  select.addEventListener('change', () => syncTier(select.value));
+
+  control.append(select, seg);
+  row.append(details, control);
+  return row;
+}
+
+function render(d) {
+  if (d.version) $('updates').textContent = 'v' + d.version + ' · ' + d.update;
+  state = d;
+  const toolsEl = $('tools');
+  toolsEl.replaceChildren();
+
+  $('total').textContent = Object.keys(d.rules).length + ' / ' + (d.tools.length + d.blocked);
+  $('size').textContent = d.sent.toLocaleString();
+  $('original').textContent = '原始 ' + d.raw.toLocaleString() + ' 字节';
+  $('calls').textContent = d.calls + ' 次调用 · 返回 ' + d.after + ' 字节';
+  $('saved').textContent = (d.before - d.after).toLocaleString();
+  $('budget').value = String(d.budget);
+  $('connection').textContent = d.peer
+    ? '已配置节点 ' + d.peer + ' · ' + d.worker
+    : '尚未部署远端，请前往「一键部署」。';
+  $('source').textContent =
+    (d.sample ? '当前为离线示例。接入实际工具请用 python app.py -- 命令 参数 启动。 ' : '') +
+    '已排除 ' + d.blocked + ' 个不兼容的工具。';
+
+  if (!d.tools.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-tools';
+    empty.append(makeSvg('M3 16c3-2 6 2 9 0s6-2 9 0M12 5v8m-3-3h6'));
+    const p = document.createElement('p');
+    p.textContent = '当前未发现可开放的本机工具。';
+    empty.append(p);
+    toolsEl.append(empty);
+    return;
+  }
+
+  for (const t of d.tools) {
+    toolsEl.append(buildToolRow(t, d.rules[t.name] || 'off'));
+  }
+}
+
+function reset() {
+  fp = '';
+  $('confirmed').checked = false;
+  $('fingerprint').textContent = '请通过 VPS 控制台核对指纹';
+  delete $('fingerprint').dataset.ready;
+}
+
+async function refresh() {
+  const d = await api('state');
+  render(d);
+  reset();
+  $('network').textContent = d.local
+    ? '本机私网地址 ' + d.local
+    : '未能验证 Tailscale，请检查登录状态和命令行工具。';
+  $('peer').replaceChildren(new Option('请选择私网节点', ''));
+  for (const p of d.peers) $('peer').add(new Option(p, p));
+  if (d.peer) $('peer').value = d.peer;
+}
+
+for (const id of ['peer', 'port', 'admin', 'worker']) {
+  $(id).addEventListener('input', reset);
+  $(id).addEventListener('change', reset);
+}
+
+function target() {
+  return {
+    peer: $('peer').value,
+    admin: $('admin').value,
+    worker: $('worker').value,
+    port: Number($('port').value)
+  };
+}
+
+action('probe', async () => {
+  reset();
+  fp = (await api('probe', target())).fingerprint;
+  $('fingerprint').textContent = fp;
+  $('fingerprint').dataset.ready = 'true';
 });
-action('refresh',refresh);
-action('deny',async()=>{render({...state,...await api('rules',{rules:{},budget:state.budget})});$('notice').textContent='已关闭全部工具。'});
-action('save',async()=>{const rules=Object.fromEntries([...document.querySelectorAll('[data-name]')].filter(s=>s.value!=='off').map(s=>[s.dataset.name,s.value]));
- render({...state,...await api('rules',{rules,budget:Number($('budget').value)})});$('notice').textContent='权限已生效。'});
-$('input').value=JSON.stringify({status:'ready',count:3,ip:'192.0.2.1',dnsServers:['resolver.example'],deviceName:'test-device',message:'Ready on worker.local'},null,2);
-action('run',async()=>{const raw=$('input').value;let result;try{result={structuredContent:JSON.parse(raw)}}catch{result={content:[{type:'text',text:raw}]}}
- const value=await api('preview',{result,filtered:$('mode').value==='filtered'});const text=value.content[0].text;$('output').textContent=text;
- $('bytes').textContent=new Blob([raw]).size+' → '+new Blob([text]).size+' 字节'});
-$('run').click();$('refresh').click();
-</script></body></html>
+
+action('install', async () => {
+  if (!fp || !$('confirmed').checked) throw Error('请先读取并核实指纹，批准系统变更。');
+  const body = {
+    ...target(),
+    fingerprint: fp,
+    confirmed: true,
+    password: $('password').value,
+    key: $('key').value,
+    passphrase: $('passphrase').value
+  };
+  $('password').value = '';
+  $('passphrase').value = '';
+  reset();
+  $('result').hidden = false;
+  $('result').textContent = '部署中，请勿重复提交…';
+  try {
+    const d = await api('deploy', body);
+    $('result').textContent = '权限检查通过。在 VPS 上执行以下命令，按提示登录 Claude。\n' + d.command;
+    await refresh();
+  } catch (e) {
+    $('result').textContent = '部署未完成。' + e.message;
+  }
+});
+
+action('refresh', refresh);
+
+action('deny', async () => {
+  render({ ...state, ...(await api('rules', { rules: {}, budget: state.budget })) });
+  setNotice('已关闭全部工具。', 'ok');
+});
+
+action('save', async () => {
+  const rules = Object.fromEntries(
+    [...document.querySelectorAll('[data-name]')]
+      .filter(s => s.value !== 'off')
+      .map(s => [s.dataset.name, s.value])
+  );
+  render({ ...state, ...(await api('rules', { rules, budget: Number($('budget').value) })) });
+  setNotice('权限已生效。', 'ok');
+});
+
+$('input').value = JSON.stringify(
+  {
+    status: 'ready',
+    count: 3,
+    ip: '192.0.2.1',
+    dnsServers: ['resolver.example'],
+    deviceName: 'test-device',
+    message: 'Ready on worker.local'
+  },
+  null,
+  2
+);
+
+action('run', async () => {
+  const raw = $('input').value;
+  let result;
+  try {
+    result = { structuredContent: JSON.parse(raw) };
+  } catch {
+    result = { content: [{ type: 'text', text: raw }] };
+  }
+  const value = await api('preview', { result, filtered: $('mode').value === 'filtered' });
+  const text = value.content[0].text;
+  $('output').textContent = text;
+  $('bytes').textContent = new Blob([raw]).size + ' → ' + new Blob([text]).size + ' 字节';
+});
+
+$('run').click();
+$('refresh').click();
+</script>
+</body>
+</html>

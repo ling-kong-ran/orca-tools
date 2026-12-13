@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,7 +21,6 @@ def suite(directory, *tests):
 if __name__ == '__main__':
     if sys.platform == 'win32':
         # Hosted runners can expose the same temp directory under an 8.3 alias.
-        import tempfile
         os.environ['TMP'] = os.environ['TEMP'] = str(Path(tempfile.gettempdir()).resolve())
     run(sys.executable, 'scripts/check.py')
     for path in ('desktop', 'services/mcp-gateway', 'services/deploy'):
@@ -39,3 +40,10 @@ if __name__ == '__main__':
         suite('scripts', 'test_git_vps_time')
         suite('services/local-gpu-bridge', 'test_remote_privacy', 'test_private_relay', 'test_transfer_time')
     run(sys.executable, 'scripts/build-private-mcp.py')
+    with tempfile.TemporaryDirectory() as folder:
+        with zipfile.ZipFile(ROOT/'dist/mcp-harbor-web.zip') as package:
+            package.extractall(folder)
+        sys.path.insert(0, str(ROOT/'services/mcp-gateway'))
+        import updates
+        os.environ['HARBOR_EXPECTED_VERSION'] = updates.VERSION
+        run(sys.executable, '-B', 'app.py', '--smoke-test', cwd=Path(folder)/'mcp-harbor')

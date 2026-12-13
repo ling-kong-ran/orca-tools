@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 KEY = 'MCowBQYDK2VwAyEAbeStuCfZeyXfMcJHF4D+/qPoWEat23qH9T8EYugsmV0='
 RELEASES = 'https://github.com/ling-kong-ran/mcp-harbor/releases/'
 MAX_SIZE = 256 * 1024 * 1024

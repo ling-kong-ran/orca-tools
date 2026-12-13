@@ -106,8 +106,8 @@ class Tests(unittest.TestCase):
             with g.Server(('127.0.0.1', 0), g.handler(app, session)) as server:
                 threading.Thread(target=server.serve_forever, daemon=True).start()
                 url = 'http://127.0.0.1:' + str(server.server_port)
-                def post(path, headers):
-                    req = urllib.request.Request(url + path, data=b'{"method":"tools/list"}',
+                def post(path, headers, data=b'{"method":"tools/list"}'):
+                    req = urllib.request.Request(url + path, data=data,
                           headers={'Content-Type': 'application/json', **headers})
                     try:
                         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=4) as res:
@@ -124,6 +124,9 @@ class Tests(unittest.TestCase):
                         self.assertEqual(post('/mcp', auth), 403)
                     with patch.object(tailnet, 'accepts', return_value=True):
                         self.assertEqual(post('/mcp', auth), 403 if session else 200)
+                        self.assertEqual(post('/client-update', {}), 403)
+                        self.assertEqual(post('/client-update', auth, b'{"revision":0}'), 403 if session else 200)
+                        self.assertEqual(post('/client-update', dict(auth, Origin=url), b'{"revision":0}'), 403)
                         self.assertEqual(post('/mcp', dict(auth, Origin=url)), 403)
                         self.assertEqual(post('/state', {'X-Session': 'b'*64, 'Origin':url}), 200 if session else 403)
                 finally:

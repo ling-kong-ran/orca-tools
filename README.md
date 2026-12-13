@@ -45,6 +45,8 @@
 
 ## Web 版
 
+![MCP Harbor Web 控制台的三档工具权限和返回策略](docs/images/harbor-web.png)
+
 Windows、macOS、Linux 可直接使用 Python 3.10+ 启动，无需 Orca。首次在仓库根目录执行 `python app.py --setup`，macOS 和 Linux 可用 `python3`。这会打开本机管理页和离线示例。接入实际 stdio 服务请运行 `python app.py -- 你的启动命令 参数`。
 
 在「一键部署」中核实 SSH 指纹后，助手在 Linux VPS 上创建受限用户、检查系统及 Tailscale 权限、安装 Claude Code 和 MCP 适配器，并验证私网回连。服务默认拒绝所有工具，按需开放摘要或脱敏正文。远程 MCP 仅限 Tailscale。详见 [部署、权限与隐私边界](docs/private-mcp.md)。
