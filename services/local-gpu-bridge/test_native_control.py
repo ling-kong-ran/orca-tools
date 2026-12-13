@@ -160,7 +160,8 @@ class Tests(unittest.TestCase):
   if os.name!='nt':self.skipTest('Windows only')
   marker=self.root/'blocked.txt';script=self.root/'probe.py'
   script.write_text('import subprocess,sys,pathlib\ntry:\n subprocess.run([sys.executable,"-c","pass"],check=True)\nexcept OSError:\n pathlib.Path(sys.argv[1]).write_text("child denied")\nelse:\n raise SystemExit(7)\n')
-  process=ManagedProcess([sys.executable,str(script),str(marker)],self.root,self.root/'app.log')
+  # Windows venv launchers spawn a second interpreter, which this test forbids.
+  process=ManagedProcess([sys._base_executable,str(script),str(marker)],self.root,self.root/'app.log')
   try:self.assertEqual(process.wait(15),0);self.assertEqual(marker.read_text(),'child denied')
   finally:process.close()
  def test_firewall_blocks_complement_of_loopback_tailnet_and_all_ipv6(self):

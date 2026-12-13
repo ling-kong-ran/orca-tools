@@ -22,6 +22,7 @@ GPU = HERE.parent / 'local-gpu-bridge'
 sys.path[:0] = [str(HERE), str(GPU), str(GPU / 'plugin'), str(HERE.parent / 'deploy')]
 import tailnet
 import policy
+import updates
 from policy import compact
 
 
@@ -115,6 +116,7 @@ class Gateway:
         self.budget = 4096
         self.before = self.after = self.calls = 0
         self.listener = None
+        self.updater = None
         self.config = {}
         self.approved_host = None
         self.raw_size = len(compact(backend.tools).encode())
@@ -177,6 +179,8 @@ class Gateway:
                     'sent': len(compact(self.handle('tools/list', {})['tools']).encode()),
                     'peer': self.config.get('peer'), 'worker': self.config.get('worker')}
         if network:
+            if self.updater:
+                data.update(version=updates.VERSION, update=self.updater.status)
             try:
                 own, peers = tailnet.status()
                 data.update(local=own, peers=sorted(peers))
@@ -209,6 +213,7 @@ class Gateway:
         try:
             config = {'host': own, 'peer': peer, 'worker': worker, 'port': 18779, 'token': secrets.token_hex(32)}
             package = {**config, 'admin': admin, 'network': (GPU/'plugin/tailnet.py').read_text(encoding='utf8'),
+                       'updater': (HERE/'client_update.py').read_text(encoding='utf8'),
                        'relay': (HERE/'relay.py').read_text(encoding='utf8')}
             script = (HERE/'provision.py').read_bytes()
             prefix = '' if admin == 'root' else 'sudo -n '
@@ -282,7 +287,7 @@ def handler(app, session):
             else:
                 cfg = app.config
                 auth = self.headers.get_all('Authorization', [])
-                if (self.path != '/mcp' or 'Origin' in self.headers or self.client_address[0] != cfg['peer']
+                if (self.path not in ('/mcp', '/client-update') or 'Origin' in self.headers or self.client_address[0] != cfg['peer']
                         or len(auth) != 1 or not hmac.compare_digest(auth[0].encode(), ('Bearer '+cfg['token']).encode())
                         or not tailnet.accepts(self.connection.getsockname()[0], cfg['peer'])):
                     return self.send_error(403)
@@ -297,7 +302,10 @@ def handler(app, session):
                 if not isinstance(body, dict):
                     raise ValueError()
                 if not session:
-                    data = app.handle(body['method'], body.get('params', {}))
+                    if self.path == '/client-update':
+                        data = updates.client_update(HERE, body['revision'])
+                    else:
+                        data = app.handle(body['method'], body.get('params', {}))
                 elif self.path == '/state':
                     data = app.state(True)
                 elif self.path == '/rules':
@@ -336,6 +344,9 @@ def main():
     backend = LocalServer(cmd or [sys.executable, '-B', str(HERE/'sample.py')])
     backend.sample = not cmd
     app = Gateway(backend, args.data_dir)
+    app.updater = updates.Updater(Path.home()/'.private-mcp')
+    app.updater.start()
+    restart = None
     try:
         path = args.data_dir/'connection.json'
         if path.exists():
@@ -348,14 +359,23 @@ def main():
             print('MCP Harbor ' + url, flush=True)
             if not args.no_open:
                 webbrowser.open(url)
-            server.serve_forever()
+            server.timeout = 1
+            while True:
+                server.handle_request()
+                if (app.updater.ready and not app.deploy_lock.locked() and
+                        not backend.lock.locked() and not app.rules):
+                    restart = app.updater.ready
+                    break
     except KeyboardInterrupt:
         pass
     finally:
+        app.updater.stop.set()
         if app.listener:
             app.listener.shutdown()
             app.listener.server_close()
         backend.close()
+    if restart:
+        os.execv(restart[0], [*restart, *sys.argv[1:]])
 
 
 if __name__ == '__main__':

@@ -24,7 +24,7 @@ pre,.note{border-radius:9px;background:#eff6f5;padding:13px 15px;margin:14px 0}.
 <main>
 <div class="row"><div><h1>远程工具访问</h1><p class="sub">选择 Claude 可以调用的工具，以及允许离开本机的内容。</p></div><button id="refresh">刷新状态</button></div>
 <nav><button data-tab="access" aria-selected="true">工具权限</button><button data-tab="deploy">一键部署</button><button data-tab="preview">脱敏预览</button></nav>
-<div id="notice" role="status"></div>
+<div id="notice" role="status"></div><small id="updates"></small>
 <section id="access">
 <div class="metrics">
 <div class="card"><small>已开放 / 已发现</small><strong id="total">—</strong><small>未开放的工具不可调用</small></div>
@@ -75,6 +75,7 @@ async function api(path,body={}){
 function action(id,fn){$(id).onclick=async()=>{const b=$(id);b.disabled=true;$('notice').textContent='';try{await fn()}catch(e){$('notice').textContent=e.message}finally{b.disabled=false}}}
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{for(const a of document.querySelectorAll('[data-tab]')){a.setAttribute('aria-selected',a===b);$(a.dataset.tab).hidden=a!==b}$('notice').textContent=''};
 function render(d){
+ if(d.version)$('updates').textContent='MCP Harbor v'+d.version+' · '+d.update;
  state=d;$('tools').replaceChildren();$('total').textContent=Object.keys(d.rules).length+' / '+(d.tools.length+d.blocked);
  $('size').textContent=d.sent.toLocaleString();$('original').textContent='原始 '+d.raw.toLocaleString()+' 字节';
  $('calls').textContent=d.calls+' 次调用 · 返回 '+d.after+' 字节';$('saved').textContent=(d.before-d.after).toLocaleString();

@@ -146,6 +146,8 @@ def install(data):
         validate_account(user, operator)
     isolate(name, (target / 'connection.json').exists())
     gid = user.pw_gid
+    check(Path('/usr/bin/openssl').is_file(), '缺少 OpenSSL，无法验证客户端更新。')
+    write(target, 'client_update.py', data['updater'])
     write(target, 'relay.py', data['relay'])
     write(target, 'tailnet.py', data['network'])
     mcp = {'mcpServers': {'private-tools': {'command': '/usr/bin/python3',

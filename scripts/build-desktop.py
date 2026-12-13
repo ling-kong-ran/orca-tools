@@ -29,6 +29,7 @@ def build():
     for name in PATHS:
         cmd.extend(['--paths', ROOT/name])
     for name in ('services/mcp-gateway/relay.py', 'services/mcp-gateway/provision.py',
+                 'services/mcp-gateway/client_update.py', 'services/mcp-gateway/relay.signed',
                  'services/local-gpu-bridge/plugin/tailnet.py'):
         cmd.extend(['--add-data', f'{ROOT/name}{os.pathsep}{Path(name).parent}'])
     subprocess.run([*cmd, ROOT/'desktop/harbor.py'], cwd=ROOT, check=True)

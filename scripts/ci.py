@@ -1,4 +1,5 @@
 """Shared local and Actions test entry point. Never touches a real VPS."""
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -7,8 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run(*args, cwd=ROOT):
-    print('>', *args, flush=True)
-    subprocess.run(args, cwd=cwd, check=True)
+    print('>', cwd, *args, flush=True)
+    subprocess.run(args, cwd=cwd, check=True, timeout=300)
 
 
 def suite(directory, *tests):
@@ -16,6 +17,10 @@ def suite(directory, *tests):
 
 
 if __name__ == '__main__':
+    if sys.platform == 'win32':
+        # Hosted runners can expose the same temp directory under an 8.3 alias.
+        import tempfile
+        os.environ['TMP'] = os.environ['TEMP'] = str(Path(tempfile.gettempdir()).resolve())
     run(sys.executable, 'scripts/check.py')
     for path in ('desktop', 'services/mcp-gateway', 'services/deploy'):
         suite(path)

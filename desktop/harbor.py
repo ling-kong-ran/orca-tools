@@ -1,6 +1,7 @@
 """Native MCP Harbor console. No HTTP management endpoint or browser in this process."""
 import json
 import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -19,6 +20,7 @@ from orca import Toolkit, OrcaError
 sys.path.insert(0, str(bundle.ROOT/'services/mcp-gateway'))
 import gateway
 import policy
+import updates
 
 STYLE = """
 QWidget { background:#f2f6f6; color:#183438; font-size:14px; }
@@ -160,6 +162,8 @@ class Window(QWidget):
             build(layout)
             self.stack.addWidget(page)
         bar.addStretch()
+        self.release = label('', 'foot')
+        bar.addWidget(self.release)
         bar.addWidget(label('仅限 Tailscale  ·  IPv4', 'foot'))
         self.select(0)
         self.stats = QTimer(self)
@@ -460,6 +464,17 @@ class Window(QWidget):
 
 def main():
     smoke = '--smoke-test' in sys.argv
+    updater = updates.Updater(Path.home()/'.private-mcp')
+    def launch(command):
+        try:
+            subprocess.Popen(command, env=updates.environment())
+            return True
+        except OSError:
+            return False
+    if not smoke:
+        pending = updater.pending()
+        if pending and launch(pending):
+            return 0
     if smoke:
         os.environ['QT_QPA_PLATFORM'] = 'offscreen'
     qt = QApplication([sys.argv[0]])
@@ -475,8 +490,23 @@ def main():
         root = Path(temp) if smoke else Path.home()/'.private-mcp'
         source = bundle.extract(temp)
         window = Window(source, root, smoke)
+        def version_status():
+            window.release.setText('v' + updates.VERSION + '  ·  ' + updater.status)
+            if updater.ready and not window.job and window.app.state()['sample'] and not qt.activeModalWidget():
+                if launch(updater.ready):
+                    window.close()
+                else:
+                    updater.ready = None
+                    updater.status = '启动失败，保留当前版本'
+        version_status()
+        if not smoke:
+            updater.start()
+            window.stats.timeout.connect(version_status)
+            qt.aboutToQuit.connect(updater.stop.set)
         window.show()
         if smoke:
+            assert os.environ.get('HARBOR_EXPECTED_VERSION', updates.VERSION) == updates.VERSION
+            assert updates.client_update(gateway.HERE, 0)
             from transport import paramiko_module
             paramiko_module()
             for file in (gateway.HERE/'provision.py', gateway.HERE/'relay.py', gateway.GPU/'plugin/tailnet.py'):

@@ -5,6 +5,9 @@ from pathlib import Path
 import socket
 import sys
 import tailnet
+import time
+
+REVISION = 1
 
 
 def restricted():
@@ -36,12 +39,30 @@ def forward(config, method, params):
         connection.close()
 
 
+def respond(config, request):
+    method = request['method']
+    if method == 'initialize':
+        version = request.get('params', {}).get('protocolVersion')
+        if version not in ('2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'):
+            version = '2025-06-18'
+        result = {'protocolVersion': version, 'capabilities': {'tools': {}},
+                  'serverInfo': {'name': 'private-tools', 'version': '1.0.0'}}
+    elif method == 'ping':
+        result = {}
+    elif method in ('tools/list', 'tools/call'):
+        result = forward(config, method, request.get('params', {}))
+    else:
+        raise ValueError()
+    return result
+
+
 def main():
     config = json.loads(Path(__file__).with_name('connection.json').read_bytes())
     if sys.argv[1:] == ['--check']:
         if not isinstance(forward(config, 'tools/list', {}).get('tools'), list):
             raise ValueError()
         return
+    revision, handler, next_check = REVISION, respond, 0
     for line in sys.stdin.buffer:
         ident = None
         try:
@@ -51,19 +72,13 @@ def main():
             if 'id' not in request:
                 continue
             ident = request['id']
-            method = request['method']
-            if method == 'initialize':
-                version = request.get('params', {}).get('protocolVersion')
-                if version not in ('2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'):
-                    version = '2025-06-18'
-                result = {'protocolVersion': version, 'capabilities': {'tools': {}},
-                          'serverInfo': {'name': 'private-tools', 'version': '1.0.0'}}
-            elif method == 'ping':
-                result = {}
-            elif method in ('tools/list', 'tools/call'):
-                result = forward(config, method, request.get('params', {}))
-            else:
-                raise ValueError()
+            if time.monotonic() >= next_check:
+                from client_update import refresh
+                update = refresh(config, restricted, revision, Path.home()/'.private-mcp/relay.signed')
+                if update:
+                    revision, handler = update
+                next_check = time.monotonic() + 6*3600
+            result = handler(config, request)
             response = {'result': result}
         except Exception:
             response = {'error': {'code': -32000, 'message': 'Private tool unavailable. Check local approval and access.'}}
