@@ -4,18 +4,20 @@
 
 在 Windows、macOS 或 Linux 上运行本地 MCP 服务，让 Linux VPS 上的 Claude Code 通过 **Tailscale 私网**调用你选定的工具。MCP Harbor 提供桌面端和本机 Web 管理页，两者都可以独立于 Orca 使用。
 
-## 下载桌面版
+## 下载
 
-打开 [GitHub Actions 构建记录](https://github.com/ling-kong-ran/mcp-harbor/actions/workflows/ci.yml?query=branch%3Amain)，选择最近一次通过的 main 构建，在页面下方的 **Artifacts** 下载对应文件。下载需要登录 GitHub。先解压 GitHub 提供的外层 ZIP，再解压内部应用包，保留整个目录。
+从 [GitHub Releases](https://github.com/ling-kong-ran/mcp-harbor/releases/latest) 下载并解压对应的应用包，保留整个目录。签名清单为 [harbor.json](https://github.com/ling-kong-ran/mcp-harbor/releases/latest/download/harbor.json)。
 
-| 平台 | 构建产物 | 启动方式 |
+| 平台 | 稳定版下载 | 启动方式 |
 | --- | --- | --- |
-| Windows x64 | MCP-Harbor-Windows-X64 | 双击 `MCP Harbor.exe` |
-| macOS Apple Silicon | MCP-Harbor-macOS-ARM64 | 将 `MCP Harbor.app` 拖入「应用程序」后打开 |
-| Linux x64 | MCP-Harbor-Linux-X64 | 解开 tar.gz，在应用目录运行 `./"MCP Harbor"` |
-| 任意平台的 Web 版 | MCP-Harbor-Web | 需要 Python 3.10+，见下方启动说明 |
+| Windows x64 | [桌面版 ZIP](https://github.com/ling-kong-ran/mcp-harbor/releases/latest/download/mcp-harbor-Windows-x86_64.zip) | 双击 `MCP Harbor.exe` |
+| macOS Apple Silicon | [桌面版 ZIP](https://github.com/ling-kong-ran/mcp-harbor/releases/latest/download/mcp-harbor-macOS-arm64.zip) | 将 `MCP Harbor.app` 拖入「应用程序」后打开 |
+| Linux x64 | [桌面版 tar.gz](https://github.com/ling-kong-ran/mcp-harbor/releases/latest/download/mcp-harbor-Linux-x86_64.tar.gz) | 解压后在应用目录运行 `./"MCP Harbor"` |
+| 跨平台 Web 版 | [Web 版 ZIP](https://github.com/ling-kong-ran/mcp-harbor/releases/latest/download/mcp-harbor-web.zip) | 需要 Python 3.10+，见下方启动说明 |
 
 桌面包包含 Python、Qt 和 SSH 依赖，需自行准备本机 MCP 服务及 Tailscale。CI 构建未经开发者证书签名或 Apple 公证，系统可能拦截。Linux 使用 Ubuntu 24.04 构建，需要图形会话和中文字体。
+
+![MCP Harbor 桌面版的工具授权和服务连接面板](docs/images/harbor-desktop.png)
 
 ## 第一次连接
 
@@ -25,6 +27,15 @@
 4. 在 VPS 管理终端运行生成的命令并完成 Claude Code 登录。保留桌面端运行，关闭或断开服务会停止监听。下次连接需要重新授权工具。
 
 **隐私边界**　远程接口仅绑定 Tailscale IPv4，校验对端和令牌。客户端需要知道服务端私网 IP。工具名称、参数及获准的结果仍可见，正文过滤无法保证移除所有敏感信息。请勿开放任意命令、读文件或网络诊断工具。详见[部署条件、系统改动及隐私边界](docs/private-mcp.md)。
+
+## 两层自动更新
+
+| 对象 | 检查和安装方式 |
+| --- | --- |
+| 桌面应用与 Web 分发包 | 启动和每 6 小时检查一次 GitHub 的稳定发布。先校验 Ed25519 签名和对应平台的 SHA-256，再隔离试启动。通过后安装到用户目录，空闲时重启。源码工作区不自动更新。 |
+| VPS 上的 MCP 客户端适配器 | 首次请求及距上次检查满 6 小时后的下一次请求，通过已认证的 Tailscale 通道检查服务端提供的适配器版本。只接受签名有效的更高修订版，在受限账号下切换。 |
+
+产品检查会从本机连接 GitHub，设置环境变量 `MCP_HARBOR_UPDATES=0` 可关闭。VPS 适配器无需访问 GitHub，也不会向模型输出更新信息。旧版部署需用新版「一键部署」更新一次，才能启用客户端检查。详见[验签、回退和发布流程](docs/updates.md)。
 
 ## 一键检测和安装 Orca 插件
 
@@ -87,7 +98,7 @@ GPU 通道使用 Tailscale 加密传输、Bearer token 与来源地址白名单�
 
 ## 本地验证
 
-桌面源码建议使用 Python 3.12 和 Node.js 22。激活独立虚拟环境后，在仓库根目录运行以下命令。macOS 和 Linux 可用 `python3`。
+桌面源码建议使用 Python 3.14 和 Node.js 22。激活独立虚拟环境后，在仓库根目录运行以下命令。macOS 和 Linux 可用 `python3`。
 
 ```sh
 python -m pip install -r desktop/requirements.txt

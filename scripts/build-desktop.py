@@ -18,6 +18,28 @@ PATHS = ('desktop', 'services/mcp-gateway', 'services/local-gpu-bridge',
          'services/local-gpu-bridge/plugin', 'services/deploy')
 
 
+def app_icon():
+    from PySide6.QtWidgets import QApplication
+    from harbor import icon
+    qt = QApplication(['icons', '-platform', 'offscreen'])
+    pix = icon().pixmap(64, 64)
+    if sys.platform == 'win32':
+        path = BUILD/'harbor.ico'
+        if not pix.save(str(path), 'ICO'):
+            raise RuntimeError('Cannot create Windows icon')
+    else:
+        from PySide6.QtCore import Qt
+        folder = BUILD/'harbor.iconset'
+        folder.mkdir(exist_ok=True)
+        for size in (16, 32, 128, 256, 512):
+            for factor, suffix in ((1, ''), (2, '@2x')):
+                image = pix.scaledToWidth(size*factor, Qt.TransformationMode.SmoothTransformation)
+                image.save(str(folder/f'icon_{size}x{size}{suffix}.png'))
+        path = BUILD/'harbor.icns'
+        subprocess.run(['iconutil', '-c', 'icns', '-o', path, folder], check=True)
+    return path
+
+
 def build():
     BUILD.mkdir(exist_ok=True, parents=True)
     DIST.mkdir(exist_ok=True, parents=True)
@@ -26,6 +48,8 @@ def build():
            '--name', NAME, '--distpath', DIST, '--specpath', BUILD, '--workpath', BUILD/'work',
            '--osx-bundle-identifier', 'org.mcpharbor.desktop', '--log-level', 'WARN',
            '--add-data', f'{BUILD/"toolkit.zip"}{os.pathsep}.']
+    if sys.platform in ('win32', 'darwin'):
+        cmd.extend(['--icon', app_icon()])
     for name in PATHS:
         cmd.extend(['--paths', ROOT/name])
     for name in ('services/mcp-gateway/relay.py', 'services/mcp-gateway/provision.py',

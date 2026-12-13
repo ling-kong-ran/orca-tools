@@ -22,29 +22,23 @@ import gateway
 import policy
 import updates
 
-STYLE = """
-QWidget { background:#f2f6f6; color:#183438; font-size:14px; }
-QFrame#side, #side QLabel {background:#102f35; color:white}
-#side QLabel#foot {color:#94bdba; font-size:12px}
-#side QLabel#brand {font-size:19px; font-weight:bold}
-#side QPushButton { color:#cae0df; background:#102f35; text-align:left; padding:13px 16px; border:0 }
-#side QPushButton:checked {background:#245257;color:white;font-weight:bold}
-#side QPushButton:hover {background:#1c454a}
-QLabel#title {font-size:26px; font-weight:bold}
-QLabel#muted {color:#516d70}
-QLabel#accent {color:#007669; font-weight:bold}
-QLabel#status {background:#e0efeb;color:#145d52;padding:11px;border-radius:7px}
-QLabel#status[error="true"] {background:#ffede5;color:#89371a}
-QLineEdit,QPlainTextEdit,QSpinBox,QComboBox,QTableWidget {background:white;border:1px solid #cddbdd;
- padding:7px; border-radius:6px;selection-background-color:#15796c;selection-color:white}
-QTableWidget {gridline-color:#e3eaea}
-QHeaderView::section { background:#edf4f3; border:0; color:#49666a; padding:7px; text-align:left }
-QPushButton {padding:9px 15px;background:white;border:1px solid #c7d9d8;border-radius:7px}
-QPushButton:hover {background:#e6f3f1}
-QPushButton#primary {background:#00776c;color:white;border-color:#00776c;font-weight:bold}
-QPushButton#primary:hover {background:#005f57}
-QPushButton:disabled,QPushButton#primary:disabled {background:#dce5e5;color:#637778;border-color:#dce5e5}
-"""
+from theme import STYLE, glyph
+
+NAV_ICONS = ['server', 'shield', 'rocket', 'plugin']
+
+
+def card():
+    frame = QFrame(objectName='card')
+    box = QVBoxLayout(frame)
+    box.setContentsMargins(16, 12, 16, 12)
+    box.setSpacing(7)
+    return frame, box
+
+
+def symbol(name, size=20, color='#2dd4bf'):
+    image = QLabel()
+    image.setPixmap(glyph(name, color).pixmap(size, size))
+    return image
 
 
 def icon():
@@ -86,6 +80,8 @@ def row(*widgets):
         if widget is None:
             box.addStretch()
         else:
+            if isinstance(widget, QLabel):
+                widget.setWordWrap(False)
             box.addWidget(widget)
     return box
 
@@ -124,22 +120,24 @@ class Window(QWidget):
         self.app = gateway.Gateway(SimpleNamespace(tools=[], sample=True), root)
         self.setWindowTitle('MCP Harbor')
         self.setWindowIcon(icon())
-        self.resize(1020, 720)
+        self.resize(1080, 770)
         self.setMinimumSize(880, 650)
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
         side = QFrame(objectName='side')
-        side.setFixedWidth(210)
+        side.setFixedWidth(216)
         bar = QVBoxLayout(side)
         bar.setContentsMargins(16, 30, 16, 24)
         logo = QLabel()
         logo.setPixmap(self.windowIcon().pixmap(34, 34))
         bar.addLayout(row(logo, label('MCP Harbor', 'brand'), None))
-        bar.addSpacing(35)
+        bar.addSpacing(33)
+        bar.addWidget(label('   控制台', 'foot'))
+        bar.addSpacing(4)
         outer.addWidget(side)
         content = QVBoxLayout()
-        content.setContentsMargins(32, 24, 32, 24)
+        content.setContentsMargins(18, 14, 18, 16)
         outer.addLayout(content, 1)
         self.stack = QStackedWidget()
         content.addWidget(self.stack)
@@ -151,20 +149,20 @@ class Window(QWidget):
             ('服务与工具', self.tools_page), ('脱敏预览', self.preview_page),
             ('一键部署', self.deploy_page), ('Orca 插件', self.orca_page)
         ]):
-            nav = button(f'0{i+1}     {title}', lambda index=i: self.select(index))
+            nav = button('  '+title, lambda index=i: self.select(index))
             nav.setCheckable(True)
             self.nav.append(nav)
             bar.addWidget(nav)
             page = QWidget()
             layout = QVBoxLayout(page)
-            layout.setSpacing(13)
-            layout.addWidget(label(title, 'title'))
+            layout.setSpacing(12)
+            layout.addLayout(row(label(title, 'title'), None, label('MCP  /  STDIO' if i == 0 else 'MCP HARBOR', 'foot')))
             build(layout)
             self.stack.addWidget(page)
         bar.addStretch()
         self.release = label('', 'foot')
         bar.addWidget(self.release)
-        bar.addWidget(label('仅限 Tailscale  ·  IPv4', 'foot'))
+        bar.addLayout(row(symbol('shield', 16), label('仅限 Tailscale', 'accent'), None))
         self.select(0)
         self.stats = QTimer(self)
         self.stats.timeout.connect(self.update_counts)
@@ -174,6 +172,7 @@ class Window(QWidget):
     def select(self, index):
         for n, item in enumerate(self.nav):
             item.setChecked(n == index)
+            item.setIcon(glyph(NAV_ICONS[n], '#2dd4bf' if n == index else '#98a5ba'))
         self.stack.setCurrentIndex(index)
         if not self.smoke:
             if index == 3:
@@ -211,15 +210,48 @@ class Window(QWidget):
             self.callback(value)
 
     def tools_page(self, layout):
-        layout.addWidget(label('接入一个可信的本机 stdio 服务。启动时会用当前用户权限运行所选程序。'))
-        self.program = QLineEdit(placeholderText='可执行文件，例如 python3 或 node')
-        self.args = QPlainTextEdit(placeholderText='每行一个参数，路径包含空格时也无需加引号')
-        self.args.setMaximumHeight(72)
-        layout.addLayout(file_input(self.program, '选择 MCP 服务或解释器'))
-        layout.addWidget(self.args)
-        self.counts = label('', 'accent')
+        metrics = QHBoxLayout()
+        metrics.setSpacing(12)
+        self.metrics = []
+        for name, title, color in [('pulse', '服务状态', '#2dd4bf'), ('tools', '已开放 / 已发现', '#99b9ff'),
+                                   ('bytes', '返回字节 · 调用次数', '#b49df9')]:
+            tile, body = card()
+            body.addLayout(row(label(title, 'foot'), None, symbol(name, 18, color)))
+            metric = label('', 'metric')
+            body.addWidget(metric)
+            metrics.addWidget(tile, 1)
+            self.metrics.append(metric)
+        layout.addLayout(metrics)
+        panel, form = card()
+        self.program = QLineEdit(placeholderText='输入程序路径，例如 python3 或 node')
+        self.args = QPlainTextEdit(placeholderText='每行一个参数，路径无需加引号')
+        self.args.setFixedHeight(86)
         self.connection = button('连接服务', self.connect_service, True)
-        layout.addLayout(row(self.counts, None, self.connection))
+        left = QVBoxLayout()
+        left.setSpacing(10)
+        left.addWidget(label('本机程序  ·  stdio', 'normal'))
+        left.addLayout(file_input(self.program, '选择 MCP 服务或解释器'))
+        left.addLayout(row(label('只运行可信程序', 'foot'), None, self.connection))
+        right = QVBoxLayout()
+        right.setSpacing(10)
+        right.addWidget(label('启动参数', 'normal'))
+        right.addWidget(self.args)
+        fields = QHBoxLayout()
+        fields.setSpacing(18)
+        fields.addLayout(left, 5)
+        fields.addLayout(right, 4)
+        form.addLayout(fields)
+        layout.addWidget(panel)
+        self.blocked = label('', 'foot')
+        layout.addLayout(row(label('工具权限', 'normal'), None, self.blocked))
+        self.empty, empty = card()
+        empty.addStretch()
+        empty.addLayout(row(None, symbol('plug', 32, '#617993'), None))
+        empty.addLayout(row(None, label('尚未连接服务', 'normal'), None))
+        empty.addLayout(row(None, label('连接后可逐项审核工具，默认全部关闭。', 'foot'), None))
+        empty.addLayout(row(None, button('载入离线示例', self.example), None))
+        empty.addStretch()
+        layout.addWidget(self.empty, 1)
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels(['工具名称', '参数结构', '返回内容'])
         self.table.verticalHeader().hide()
@@ -228,22 +260,36 @@ class Window(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.table.setColumnWidth(2, 160)
         layout.addWidget(self.table, 1)
+        self.table.hide()
         self.budget = QSpinBox(minimum=512, maximum=32768, value=4096, singleStep=512)
+        self.budget.setFixedWidth(105)
         self.save = button('应用权限', self.apply, True)
         self.save.setEnabled(False)
         layout.addLayout(row(label('单次正文上限（字节）'), self.budget, None, self.save))
-        layout.addWidget(label('只开放必要工具。过滤后正文仍可能包含隐私，请避免授权终端、文件读取和网络诊断。'))
+        layout.addWidget(label('过滤后正文仍可能包含隐私，请避免授权终端、文件读取和网络诊断。'))
 
     def update_counts(self):
         s = self.app.state()
-        self.counts.setText(f"开放 {len(s['rules'])} / {len(s['tools'])}   ·   拦截 {s['blocked']}   ·   "
-                            f"调用 {s['calls']} 次   ·   返回 {s['before']} → {s['after']} B")
+        active = not self.table.isHidden()
+        self.metrics[0].setText(('离线示例' if s['sample'] else '已连接') if active else '未连接')
+        self.metrics[1].setText(f"{len(s['rules'])} / {len(s['tools'])+s['blocked']}")
+        self.metrics[2].setText(f"{s['before']} → {s['after']} B  ·  {s['calls']} 次")
+        self.blocked.setText(f"拦截 {s['blocked']} 个不兼容工具" if active else '仅本次会话生效')
+
+    def example(self):
+        tools = [dict(name='sample_status', inputSchema={'type':'object', 'properties':{}},
+                      annotations={'readOnlyHint':True})]
+        server = SimpleNamespace(sample=True, tools=tools)
+        self.connected((gateway.Gateway(server, self.root), ''))
+        self.note('离线示例仅供预览权限。请切换到「脱敏预览」比较不同的返回方式。')
 
     def connect_service(self):
-        if not self.app.state()['sample']:
+        if not self.table.isHidden():
             self.stop_service()
             self.app = gateway.Gateway(SimpleNamespace(tools=[], sample=True), self.root)
             self.table.setRowCount(0)
+            self.table.hide()
+            self.empty.show()
             self.connection.setText('连接服务')
             self.save.setEnabled(False)
             self.update_counts()
@@ -273,6 +319,8 @@ class Window(QWidget):
 
     def connected(self, result):
         self.app, warning = result
+        self.empty.hide()
+        self.table.show()
         self.table.setRowCount(len(self.app.tools))
         for i, (name, tool) in enumerate(self.app.tools.items()):
             self.table.setItem(i, 0, QTableWidgetItem(name))
@@ -281,7 +329,7 @@ class Window(QWidget):
             choice.addItems(['关闭', '仅摘要', '过滤后正文'])
             self.table.setCellWidget(i, 2, choice)
             self.table.setRowHeight(i, 43)
-        self.connection.setText('断开服务')
+        self.connection.setText('退出示例' if self.app.state()['sample'] else '断开服务')
         self.save.setEnabled(True)
         self.update_counts()
         self.note(warning or ('已恢复私网监听，请重新审核工具。' if self.app.listener else '本机服务已连接。请选择权限后应用。'), bool(warning))
@@ -316,6 +364,8 @@ class Window(QWidget):
         self.size = label('', 'accent')
         layout.addLayout(row(self.mode, self.size, None, button('预览结果', self.preview, True)))
         self.output = QPlainTextEdit(readOnly=True)
+        self.output.setStyleSheet('color:#68e8d2;background:#111e20;border-color:#214541;padding:16px')
+        self.sample.setStyleSheet('padding:16px')
         layout.addWidget(self.output)
         layout.addWidget(label('数值按 UTF-8 字节统计，实际 token 用量由模型决定。正文过滤不能识别所有敏感信息。'))
         self.mode.currentIndexChanged.connect(self.preview)
@@ -335,15 +385,23 @@ class Window(QWidget):
     def deploy_page(self, layout):
         layout.addWidget(label('在 Linux VPS 上创建独立普通账号，检查 sudo、用户组和 Tailscale 权限，安装 Claude Code 并验证回连。'))
         self.peers = QComboBox()
+        self.peers.setMinimumWidth(220)
         self.port = QSpinBox(minimum=1, maximum=65535, value=22)
         self.admin = QLineEdit('root')
         self.worker = QLineEdit('mcpclient')
         self.key = QLineEdit(placeholderText='可留空，使用 SSH Agent 或密码')
         self.password = QLineEdit(echoMode=QLineEdit.EchoMode.Password)
         self.phrase = QLineEdit(echoMode=QLineEdit.EchoMode.Password)
+        panel, group = card()
+        layout.addWidget(panel)
+        layout.addStretch()
+        layout = group
+        layout.setSpacing(12)
         form = QFormLayout()
         form.setSpacing(10)
-        form.addRow('Tailscale 节点', row(self.peers, button('刷新节点', self.refresh)))
+        choices = row(self.peers, button('刷新节点', self.refresh))
+        choices.setStretch(0, 1)
+        form.addRow('Tailscale 节点', choices)
         form.addRow('SSH 端口', self.port)
         form.addRow('部署管理员', self.admin)
         form.addRow('新运行账号', self.worker)
@@ -395,20 +453,24 @@ class Window(QWidget):
 
     def orca_page(self, layout):
         layout.addWidget(label('可选集成   /   本机 Orca 桌面端'))
-        layout.addSpacing(15)
-        layout.addWidget(label('Orca Toolkit', 'title'))
+        panel, group = card()
+        layout.addWidget(panel)
+        layout.addStretch()
+        layout = group
+        group.setContentsMargins(28, 28, 28, 28)
+        group.setSpacing(18)
+        layout.addLayout(row(symbol('plugin', 32), label('Orca Toolkit', 'title'), None))
         self.version = label('等待检测', 'accent')
         layout.addWidget(self.version)
         layout.addWidget(label('在 Orca 内管理账号、下载任务、GPU 工作流和部署。部分旧模块仅支持 Windows。'))
         layout.addSpacing(12)
         layout.addWidget(label('安装来源    随应用内置的 local-tools.toolkit\n运行权限    受信任的本机进程，可访问本机文件和网络\n声明能力    显示系统通知（notifications:show）'))
-        self.digest = label('')
+        self.digest = label('', 'foot')
         self.digest.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self.digest)
         self.install = button('安装插件', self.install_plugin, True)
         self.install.setEnabled(False)
         layout.addLayout(row(button('选择 Orca CLI…', self.pick), button('重新检测', self.detect), None, self.install))
-        layout.addStretch()
         layout.addWidget(label('需先启动 Orca 并开启插件系统。不会自动降级、覆盖开发版或强制启用已禁用的插件。'))
 
     def pick(self):
@@ -519,6 +581,13 @@ def main():
                 qt.processEvents()
                 if '--screenshots' in sys.argv:
                     window.grab().save(f'harbor-{index}.png')
+            window.select(0)
+            window.example()
+            window.table.cellWidget(0, 2).setCurrentIndex(1)
+            window.apply()
+            assert window.app.rules == {'sample_status':'summary'}
+            window.connect_service()
+            assert not window.app.rules
             window.close()
             return 0
         return qt.exec()

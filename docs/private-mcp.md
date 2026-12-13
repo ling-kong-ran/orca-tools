@@ -20,6 +20,8 @@ python app.py -- python /path/to/your_server.py
 
 ## 一键部署
 
+VPS 还需要 OpenSSL 3，用于独立验证适配器签名。桌面包和 Web 分发包默认检查产品更新，详见[更新策略](https://github.com/ling-kong-ran/mcp-harbor/blob/main/docs/updates.md)。
+
 1. 本机和 VPS 登录同一 Tailscale 网络，在两端安装可用的 Tailscale CLI。VPS 要求常规 Linux 内核网络模式、tailscale0、systemd 管理的 tailscaled、Python 3.10+、curl、OpenSSH 和支持 ACL 的文件系统。推荐 Ubuntu 22.04 / 24.04 或 Debian 12。只允许管理机到 VPS 的 SSH 端口和 VPS 到管理机的 TCP 18779，勿将端口开放到公网。
 2. 进入「一键部署」，选择 VPS 的 Tailscale IPv4，填写 SSH 管理用户和新的普通用户名。读取 SSH 主机指纹后，通过云厂商控制台等独立可信渠道核实。管理员需为 root 或拥有免交互 sudo。使用已有 SSH Agent、私钥或本次密码。核实并批准后点击「一键部署并检查权限」。
 3. 部署器创建锁定密码的独立账号和专用主组，对 UID、组成员、sudo 授权、已知额外提权配置及 Tailscale OperatorUser 进行检查。遇到未托管的同名账号、额外组、sudo 授权或无法核实的管理权限会停止。它不会给运行用户添加 SSH 密钥，也不会修改已有普通用户的权限。

@@ -2,34 +2,51 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MCP Harbor · 本机控制台</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#162d34;font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif}
-header{background:#102e36;color:white}.bar,main{max-width:1120px;margin:auto;padding:0 28px}
-.bar,.row,nav,.logo{display:flex;align-items:center;gap:12px}.bar,.row{justify-content:space-between}.bar{height:68px}
-.logo{font-size:19px;font-weight:650;letter-spacing:.2px}.logo svg{width:32px;height:34px}.tag{background:#e2f4ec;color:#126c51;padding:5px 11px;font-size:12px;border-radius:20px}
-header .tag{background:#204750;color:#b4efda}.sub,small{color:#577079}small{display:block;font-size:13px}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-.5px}h2{font-size:18px}main{padding-top:32px;padding-bottom:70px}
-nav{border-bottom:1px solid #d2dee0;gap:24px;margin:18px 0 22px}nav button{color:#52666d;background:none;border-radius:0;padding:12px 2px;border-bottom:3px solid transparent}
-nav button[aria-selected=true]{color:#00705a;border-color:#008469}
-button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:#eaf0f1;padding:10px 17px;font-weight:600;border-radius:8px}
-button:hover{filter:brightness(.94)}button:disabled{opacity:.55;cursor:wait}button.primary{background:#00765d;color:white}button:focus-visible,input:focus,select:focus,textarea:focus{outline:3px solid #84d9c3;outline-offset:1px}
-.card{border:1px solid #d9e3e5;border-radius:14px;background:white;padding:23px;box-shadow:0 2px 4px #15383b04}
-.grid,.metrics,.fields{display:grid;gap:18px;align-items:start}.grid{grid-template-columns:1.7fr 1fr}.metrics{grid-template-columns:repeat(3,1fr);margin-bottom:20px}.fields{grid-template-columns:1fr 1fr;margin:14px 0}
-strong{font-size:28px;display:block;font-weight:600;font-variant-numeric:tabular-nums}label{display:block;font-weight:550}input,select,textarea{background:white;max-width:100%;padding:9px 11px;border:1px solid #ccd9dc;border-radius:7px}
-input:not([type=checkbox]),label select,textarea{display:block;width:100%;margin-top:5px}input[type=checkbox]{accent-color:#00765d}
-textarea,code,pre{font:13px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}textarea{min-height:255px;resize:vertical}
-pre,.note{border-radius:9px;background:#eff6f5;padding:13px 15px;margin:14px 0}.note{color:#365c58}.tool{padding:14px 0;border-top:1px solid #e4ebec}.tool code{font-weight:bold}.tool select{flex:none}.stack>*+*{margin-top:16px}
-#tools{max-height:430px;overflow:auto}#notice{margin:14px 0;color:#9c4226;font-weight:600}#notice:empty{display:none}.flag{font-size:12px;letter-spacing:1px;color:#267c69;font-weight:650}details summary{cursor:pointer}#output{min-height:255px;background:#132f37;color:#bcf3dd}#save{width:100%}
-@media(max-width:760px){.grid,.fields{grid-template-columns:1fr}.bar,main{padding-left:16px;padding-right:16px}.row{flex-wrap:wrap}.metrics{gap:6px}.card{padding:15px}.metrics .card{padding:10px}.metrics small{font-size:11px}strong{font-size:21px}nav{gap:17px}.logo{font-size:17px}h1{font-size:24px}}
+:root{color-scheme:dark;--bg:#0f1115;--side:#13161c;--panel:#181c24;--line:#292f3c;--text:#e6eaf2;--muted:#9aa8bd;--mint:#2dd4bf}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif;display:flex}
+aside{background:var(--side);border-right:1px solid var(--line);position:sticky;top:0;height:100vh;flex:0 0 216px;display:flex;flex-direction:column;padding:28px 16px}
+main{flex:1;margin:0 auto;max-width:1240px;padding:28px clamp(20px,3vw,45px) 60px;min-width:0}
+.logo,.row,.tag,nav button{display:flex;align-items:center;gap:11px}.logo{font-size:19px;font-weight:650}.logo svg{background:#18ac97;color:white;width:34px;height:34px;border-radius:9px;padding:5px}
+svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav{display:grid;gap:5px;margin:48px 0 auto}nav small{padding-left:15px;margin-bottom:6px}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #343e4c;background:#202630;padding:8px 15px;font-weight:550;border-radius:7px;transition:background .14s}
+button:hover{background:#2a333f}button:disabled{opacity:.55;cursor:wait}button.primary{background:var(--mint);color:#061a18;border-color:transparent;font-weight:650}
+button.primary:hover{background:#5eead4}button:focus-visible,input:focus,select:focus,textarea:focus{outline:2px solid var(--mint);outline-offset:1px}
+nav button{background:transparent;border-color:transparent;border-left:2px solid transparent;color:#a3aec0;padding:10px 14px}
+nav button[aria-selected=true]{color:#54e3ce;background:#1a2b2e;border-left-color:var(--mint)}
+.row{justify-content:space-between}.tag,.flag{color:var(--mint);font-size:12px;font-weight:600;letter-spacing:.3px}
+#updates{margin:24px 0 12px;max-width:178px}
+.sub,small{color:var(--muted)}small{display:block;font-size:13px}h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:-.5px}h2{font-size:17px}.sub{font-size:13px;margin-top:5px}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:22px;min-width:0}
+.grid,.metrics,.fields{display:grid;gap:18px;align-items:start}.grid{grid-template-columns:1.55fr 1fr}.metrics{grid-template-columns:repeat(3,1fr);margin-bottom:20px}.fields{grid-template-columns:1fr 1fr;margin:14px 0}
+.metrics svg{float:right;color:var(--mint)}.metrics .card:nth-child(2) svg{color:#99b9ff}.metrics .card:last-child svg{color:#b49df9}
+strong{font-size:26px;display:block;font-weight:600;font-variant-numeric:tabular-nums;margin:5px 0}label{display:block;font-weight:500}
+input,select,textarea{background:#101319;max-width:100%;padding:9px 11px;border:1px solid #313947;border-radius:7px}
+input:not([type=checkbox]),label select,textarea{display:block;width:100%;margin-top:6px}input[type=checkbox]{accent-color:var(--mint)}
+textarea,code,pre{font:13px/1.65 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}textarea{min-height:255px;resize:vertical}
+pre,.note{border-radius:9px;background:#101319;padding:13px 15px;margin:14px 0}.note{color:#a0e2dc}.tool{padding:14px 0;border-top:1px solid var(--line)}.tool code{color:#a5c9ff}.tool select{flex:none}.stack>*+*{margin-top:16px}
+#tools{max-height:430px;overflow:auto}#notice{margin:14px 0;color:#ffc581;font-weight:550}#notice:empty{display:none}details summary{cursor:pointer}details{min-width:0}
+#output{min-height:255px;background:#111e20;color:#68e8d2;border:1px solid #214541}#save{width:100%}section{margin-top:24px}
+@media(max-width:950px){.grid,.fields{grid-template-columns:1fr}.metrics{gap:10px}.metrics .card{padding:14px}.metrics svg{display:none}}
+@media(max-width:760px){body{display:block}aside{position:static;height:auto;padding:16px;gap:14px}aside .tag,nav small,#updates{display:none}nav{margin:0;display:flex}nav button{padding:7px;font-size:13px;gap:5px}
+main{padding:16px}.row{flex-wrap:wrap}.metrics{gap:6px}.card{padding:15px}.metrics .card{padding:10px}.metrics small{font-size:11px}strong{font-size:20px}h1{font-size:22px}}
 </style></head><body>
-<header><div class="bar"><div class="logo"><svg viewBox="0 0 36 38" fill="none" stroke="#7de1c1" stroke-width="2.4"><path d="M18 3 32 9v10q-1 10-14 16Q5 29 4 19V9Z"/><path d="m11 19 5 5 10-12"/></svg>MCP Harbor</div><span class="tag">● 仅本机管理</span></div></header>
+<aside>
+<div class="logo"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><path d="M12 8v13M7 11h10M3 13q1 8 9 8t9-8"/></svg>MCP Harbor</div>
+<nav><small>控制台</small>
+<button data-tab="access" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6h1m-1 11h1"/></svg>工具权限</button>
+<button data-tab="preview"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6"/></svg>脱敏预览</button>
+<button data-tab="deploy"><svg viewBox="0 0 24 24"><path d="M8 13q4-10 13-10 0 9-10 13zM11 8H6l-3 5h5m8 0v5l-5 3v-5M7 17l-4 4"/><circle cx="15.5" cy="8.5" r="1.4"/></svg>一键部署</button></nav>
+<small id="updates"></small><span class="tag"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6"/></svg>仅限 Tailscale</span>
+</aside>
 <main>
-<div class="row"><div><h1>远程工具访问</h1><p class="sub">选择 Claude 可以调用的工具，以及允许离开本机的内容。</p></div><button id="refresh">刷新状态</button></div>
-<nav><button data-tab="access" aria-selected="true">工具权限</button><button data-tab="deploy">一键部署</button><button data-tab="preview">脱敏预览</button></nav>
-<div id="notice" role="status"></div><small id="updates"></small>
+<div class="row"><div><h1 id="heading">工具权限</h1><p class="sub">本机控制台　/　MCP Harbor</p></div><button id="refresh">刷新状态</button></div>
+<div id="notice" role="status"></div>
 <section id="access">
 <div class="metrics">
-<div class="card"><small>已开放 / 已发现</small><strong id="total">—</strong><small>未开放的工具不可调用</small></div>
-<div class="card"><small>工具列表 · 字节</small><strong id="size">—</strong><small id="original">等待本机数据</small></div>
-<div class="card"><small>调用结果 · 节省字节</small><strong id="saved">—</strong><small id="calls">本次会话</small></div>
+<div class="card"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><small>已开放 / 已发现</small><strong id="total">—</strong><small>未开放的工具不可调用</small></div>
+<div class="card"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg><small>工具列表 · 字节</small><strong id="size">—</strong><small id="original">等待本机数据</small></div>
+<div class="card"><svg viewBox="0 0 24 24"><path d="M4 4v16h17M9 15v-4m5 4V6m5 9v-6"/></svg><small>调用结果 · 节省字节</small><strong id="saved">—</strong><small id="calls">本次会话</small></div>
 </div>
 <div class="grid"><div class="card stack"><div class="row"><h2>本机工具</h2><button id="deny">全部关闭</button></div>
 <small id="source"></small><div id="tools"></div>
@@ -73,9 +90,9 @@ async function api(path,body={}){
  const data=await res.json();if(!res.ok||data.error)throw Error(data.error||'请求未完成');return data;
 }
 function action(id,fn){$(id).onclick=async()=>{const b=$(id);b.disabled=true;$('notice').textContent='';try{await fn()}catch(e){$('notice').textContent=e.message}finally{b.disabled=false}}}
-for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{for(const a of document.querySelectorAll('[data-tab]')){a.setAttribute('aria-selected',a===b);$(a.dataset.tab).hidden=a!==b}$('notice').textContent=''};
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{$('heading').textContent=b.textContent;for(const a of document.querySelectorAll('[data-tab]')){a.setAttribute('aria-selected',a===b);$(a.dataset.tab).hidden=a!==b}$('notice').textContent=''};
 function render(d){
- if(d.version)$('updates').textContent='MCP Harbor v'+d.version+' · '+d.update;
+ if(d.version)$('updates').textContent='v'+d.version+' · '+d.update;
  state=d;$('tools').replaceChildren();$('total').textContent=Object.keys(d.rules).length+' / '+(d.tools.length+d.blocked);
  $('size').textContent=d.sent.toLocaleString();$('original').textContent='原始 '+d.raw.toLocaleString()+' 字节';
  $('calls').textContent=d.calls+' 次调用 · 返回 '+d.after+' 字节';$('saved').textContent=(d.before-d.after).toLocaleString();
